@@ -37,7 +37,7 @@ npm test               # runs offline: Redis, FxTwitter, YouTube and Instagram a
 - `GET /api/stats/:code` returns `{ code, target, createdAt, clicks }`
 - `GET /api/replies/:tweetId` returns `{ replies, cursor }`: a page of a post's top replies, each with its text and links, media, link preview, quoted post, counts and the id of the post it answers, plus the cursor to pass as `?cursor=` for the next page (`null` after the last)
 - `GET /api/translate/:tweetId?lang=en` returns `{ translation: { text, links, from, provider } }`: the post's text translated by FxTwitter into the given language
-- `GET /:code` redirects to the target URL; Twitter/X links open a page with the post's video or photos and its details instead, YouTube links one with the embedded video, and Instagram links one with the post
+- `GET /:code` redirects to the target URL; Twitter/X links open a page with the post's video or photos (in a carousel when there are more than four, opening at the picked video) and its details instead, YouTube links one with the embedded video, and Instagram links one with the post
 
 ## URL mode
 

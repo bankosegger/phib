@@ -3,10 +3,11 @@
  * instagram.com) and the counts. Like public/post.js does for tweets, the page
  * a short link opens renders it on the server (lib/watch.js) and the home page
  * in the browser (public/script.js), from the same post object, so both look
- * alike. In the browser it also runs the carousel and the download buttons,
- * which save each file under a name like cobalt's, instagram_<shortcode>.mp4.
- * Media load through phib's /media proxy, since Instagram's media servers
- * refuse to show their files on other sites. */
+ * alike. In the browser it also runs the download buttons, which save each
+ * file under a name like cobalt's, instagram_<shortcode>.mp4; public/post.js
+ * runs the carousel, which tweets share. Media load through phib's /media
+ * proxy, since Instagram's media servers refuse to show their files on other
+ * sites. */
 (function (root, factory) {
   const isModule = typeof module === 'object' && module.exports;
   const PhibInstagram = factory(isModule ? require('./post') : root.PhibPost);
@@ -21,16 +22,9 @@
   const { escapeHtml, safeHref, mediaUrl, formatCount, formatDate, ratio, icon, renderAvatar, renderBadges, renderRichText } =
     PhibPost;
 
-  // Icons, from Lucide.
-  const ICONS = {
-    download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
-    previous: '<path d="m15 18-6-6 6-6"/>',
-    next: '<path d="m9 18 6-6-6-6"/>',
-  };
-
-  function svg(name) {
-    return `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
-  }
+  // Lucide's download icon.
+  const DOWNLOAD_ICON =
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>';
 
   // The picture that stands for a post in link previews and the history: its
   // first photo or the first frame of its first video.
@@ -59,12 +53,13 @@
     }
     const what = item.type === 'video' ? 'video' : 'photo';
     const label = post.media.length > 1 ? `Download ${what} ${index + 1} of ${post.media.length}` : `Download ${what}`;
-    return `<a class="media-download" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(fileName(post, item, index))}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${svg('download')}</a>`;
+    return `<a class="media-download" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(fileName(post, item, index))}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${DOWNLOAD_ICON}</a>`;
   }
 
   // A photo or video in a frame as wide as the post, over a blurred copy of
-  // its picture. Only the first one loads before it's scrolled to.
-  function renderFrame(post, item, index, { slide = false } = {}) {
+  // its picture; in a carousel, the frame takes the carousel's size instead.
+  // Only the first one loads before it's scrolled to.
+  function renderFrame(post, item, index) {
     const picture = item.type === 'video' ? item.thumbnail : item.url;
     const src = picture ? escapeHtml(mediaUrl(picture)) : '';
     const lazy = index > 0 ? ' loading="lazy"' : '';
@@ -76,26 +71,17 @@
     } else {
       content = `<img class="tweet-photo" src="${src}" alt="${escapeHtml(item.alt || '')}"${lazy} />`;
     }
-    // Slides take the carousel's size; a lone photo or video sets its own.
-    const attributes = slide
-      ? ` role="group" aria-roledescription="slide" aria-label="${index + 1} of ${post.media.length}"`
-      : ` style="--ratio: ${ratio(item.width, item.height)}"`;
-    return `<div class="tweet-media ig-media"${attributes}>${backdrop}${content}${renderDownload(post, item, index)}</div>`;
+    return `<div class="tweet-media ig-media" style="--ratio: ${ratio(item.width, item.height)}">${backdrop}${content}${renderDownload(post, item, index)}</div>`;
   }
 
-  // Several photos and videos share a strip that scrolls one at a time, as tall
+  // Several photos and videos share a carousel (see public/post.js), as tall
   // as the first one at full width, as Instagram sizes its carousels.
   function renderCarousel(post) {
     const { media } = post;
-    const slides = media.map((item, index) => renderFrame(post, item, index, { slide: true })).join('');
-    return [
-      `<div class="ig-carousel" style="--ratio: ${ratio(media[0].width, media[0].height)}">`,
-      `<div class="ig-track" tabindex="0" aria-label="${media.length} photos and videos">${slides}</div>`,
-      `<button type="button" class="ig-nav" data-step="-1" aria-label="Previous" disabled>${svg('previous')}</button>`,
-      `<button type="button" class="ig-nav" data-step="1" aria-label="Next">${svg('next')}</button>`,
-      `<span class="ig-counter">1 / ${media.length}</span>`,
-      '</div>',
-    ].join('');
+    return PhibPost.renderCarousel(
+      media.map((item, index) => renderFrame(post, item, index)),
+      { aspect: ratio(media[0].width, media[0].height), label: `${media.length} photos and videos` }
+    );
   }
 
   function renderMedia(post) {
@@ -169,55 +155,6 @@
 
   // In the browser ------------------------------------------------------------
 
-  // Which slide a carousel shows, from how far along it's scrolled.
-  function currentSlide(track) {
-    const index = Math.round(track.scrollLeft / Math.max(track.clientWidth, 1));
-    return Math.min(Math.max(index, 0), track.children.length - 1);
-  }
-
-  // Sets the counter and arrows to the slide in view, and pauses any video
-  // scrolled away from.
-  function update(track) {
-    const carousel = track.parentElement;
-    const index = currentSlide(track);
-    const slides = Array.from(track.children);
-    carousel.querySelector('.ig-counter').textContent = `${index + 1} / ${slides.length}`;
-    for (const button of carousel.querySelectorAll('.ig-nav')) {
-      const to = index + Number(button.dataset.step);
-      button.disabled = to < 0 || to >= slides.length;
-    }
-    slides.forEach((slide, i) => {
-      const video = slide.querySelector('video');
-      if (video && i !== index && !video.paused) {
-        video.pause();
-      }
-    });
-  }
-
-  // Once per frame at most, however fast the scroll events come.
-  const scheduled = new WeakSet();
-
-  function onScroll(event) {
-    const track = event.target;
-    if (!(track instanceof Element) || !track.classList.contains('ig-track') || scheduled.has(track)) {
-      return;
-    }
-    scheduled.add(track);
-    requestAnimationFrame(() => {
-      scheduled.delete(track);
-      update(track);
-    });
-  }
-
-  function step(button) {
-    const track = button.parentElement.querySelector('.ig-track');
-    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    track.scrollTo({
-      left: (currentSlide(track) + Number(button.dataset.step)) * track.clientWidth,
-      behavior: still ? 'auto' : 'smooth',
-    });
-  }
-
   // Saves a photo or video under its file name. The file comes through phib's
   // proxy, which hands out videos a few megabytes at a time, so it's fetched in
   // as many pieces as that takes and put back together; the button fills up as
@@ -274,13 +211,7 @@
   }
 
   function onClick(event) {
-    const target = event.target instanceof Element ? event.target : null;
-    const nav = target && target.closest('.ig-nav');
-    if (nav) {
-      step(nav);
-      return;
-    }
-    const link = target && target.closest('a.media-download');
+    const link = event.target instanceof Element ? event.target.closest('a.media-download') : null;
     // Clicks that open the link in a new tab or window still do.
     if (link && !link.dataset.failed && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       event.preventDefault();
@@ -290,8 +221,6 @@
 
   if (typeof document !== 'undefined') {
     document.addEventListener('click', onClick);
-    // Scroll events don't bubble, so carousels are heard while capturing.
-    document.addEventListener('scroll', onScroll, true);
   }
 
   return { renderPost, thumbnail, fileName };

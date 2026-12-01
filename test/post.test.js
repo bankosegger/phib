@@ -85,6 +85,85 @@ test('renderPost plays the video of links saved before media lists were stored',
   assert.equal(PhibPost.postId(old), '2124638954272305593');
 });
 
+// The nth photo of a post, as lib/twitter.js stores it.
+const photo = (n, width = 1080, height = 1350) => ({
+  type: 'photo',
+  url: `https://pbs.twimg.com/media/photo${n}.jpg?name=orig`,
+  width,
+  height,
+});
+
+// How many times a pattern occurs in the html.
+const count = (html, pattern) => (html.match(new RegExp(pattern, 'g')) || []).length;
+
+test('posts with more media than a grid holds show them all in a carousel', () => {
+  const media = Array.from({ length: 20 }, (_, i) => photo(i + 1));
+  media[7] = { ...photo(8, 1080, 1920), alt: 'A tall one' };
+  const html = PhibPost.renderPost({ ...tweet, media }, { target: tweet.url, locale: 'en' });
+  // As tall as the tallest photo, so none of them shrinks to fit another.
+  assert.match(html, /<div class="carousel" style="--carousel-ratio: 0\.5625">/);
+  assert.match(html, /role="group" aria-roledescription="carousel" aria-label="20 photos"/);
+  assert.equal(count(html, 'class="carousel-slide"'), 20);
+  assert.match(html, /aria-label="20 of 20"/);
+  assert.match(html, /<span class="carousel-counter">1 \/ 20<\/span>/);
+  assert.doesNotMatch(html, /tweet-photos|data-start/);
+  // Each photo opens full size, and only the first loads straight away.
+  assert.match(html, /<a class="carousel-photo" href="\/media\?url=https%3A%2F%2Fpbs\.twimg\.com%2Fmedia%2Fphoto20\.jpg%3Fname%3Dorig"/);
+  assert.equal(count(html, '<img class="tweet-photo"'), 20);
+  assert.equal(count(html, '<img class="tweet-photo"[^>]*loading="lazy"'), 19);
+  assert.match(html, /alt="A tall one" loading="lazy" \/><\/a><button type="button" class="alt-badge"/);
+
+  // Up to four still share x.com's grid.
+  const grid = PhibPost.renderPost({ ...tweet, media: media.slice(0, 4) }, { target: tweet.url, locale: 'en' });
+  assert.match(grid, /<div class="tweet-media tweet-photos" data-count="4">/);
+  assert.doesNotMatch(grid, /carousel/);
+
+  // Sensitive media stay blurred, carousel and all.
+  const sensitive = PhibPost.renderPost({ ...tweet, media, sensitive: true }, { target: tweet.url, locale: 'en' });
+  assert.match(sensitive, /<div class="sensitive"><div class="carousel"/);
+});
+
+test('a carousel opens at the video its link picked, and the other slides wait to be scrolled to', () => {
+  const clip = 'https://video.twimg.com/amplify_video/1/vid/avc1/1280x720/clip.mp4';
+  const video = {
+    type: 'video',
+    url: clip,
+    thumbnail: 'https://pbs.twimg.com/amplify_video_thumb/1/img/thumb.jpg',
+    width: 1280,
+    height: 720,
+    duration: 30,
+    variants: [
+      { url: clip, width: 1280, height: 720, bitrate: 2176000 },
+      { url: clip.replace('1280x720', '640x360'), width: 640, height: 360, bitrate: 832000 },
+    ],
+  };
+  const gif = {
+    type: 'gif',
+    url: 'https://video.twimg.com/tweet_video/dance.mp4',
+    thumbnail: 'https://pbs.twimg.com/tweet_video_thumb/dance.jpg',
+    width: 480,
+    height: 270,
+  };
+  const media = [photo(1), photo(2), video, photo(3), gif, photo(4)];
+  const html = PhibPost.renderPost({ ...tweet, media, picked: 2 }, { target: clip, locale: 'en' });
+  assert.match(html, /<div class="carousel" style="--carousel-ratio: 0\.8" data-start="2">/);
+  assert.match(html, /aria-label="6 photos and videos"/);
+  // The picked video plays in the carousel and answers the quality menu.
+  assert.match(html, /<video class="tweet-video" src="[^"]*1280x720[^"]*" poster="[^"]*" controls playsinline preload="metadata" data-main>/);
+  assert.match(html, /<select class="video-quality"/);
+  assert.doesNotMatch(html, /media-strip/);
+  // The rest load once scrolled to, the GIF included.
+  assert.match(html, /<video class="tweet-video gif-video" src="[^"]*dance\.mp4" poster="[^"]*" preload="none" loop muted playsinline>/);
+  assert.equal(count(html, '<img class="tweet-photo"[^>]*loading="lazy"'), 4);
+});
+
+test('replies with more media than a grid holds get a carousel too', () => {
+  const reply = { id: '20', url: 'https://x.com/jack/status/20', text: '', author: tweet.author };
+  const html = PhibPost.renderAttachments({ ...reply, media: Array.from({ length: 5 }, (_, i) => photo(i + 1)) });
+  assert.match(html, /^<div class="carousel" style="--carousel-ratio: 0\.8">/);
+  assert.match(html, /<span class="carousel-counter">1 \/ 5<\/span>/);
+});
+
 // An Instagram post as lib/instagram.js stores it: a photo and a video.
 const igPost = {
   v: 1,
@@ -132,11 +211,11 @@ test('Instagram posts show their author, caption and counts, with media through 
 
 test('several Instagram photos and videos share a carousel, each with its download', () => {
   const html = PhibInstagram.renderPost(igPost, { locale: 'en' });
-  assert.match(html, /<div class="ig-carousel" style="--ratio: 0\.8">/);
+  assert.match(html, /<div class="carousel" style="--carousel-ratio: 0\.8">/);
   assert.match(html, /aria-label="1 of 2"/);
   assert.match(html, /aria-label="2 of 2"/);
-  assert.match(html, /<span class="ig-counter">1 \/ 2<\/span>/);
-  assert.match(html, /<button type="button" class="ig-nav" data-step="-1" aria-label="Previous" disabled>/);
+  assert.match(html, /<span class="carousel-counter">1 \/ 2<\/span>/);
+  assert.match(html, /<button type="button" class="carousel-nav" data-step="-1" aria-label="Previous" disabled>/);
   // Only the first slide loads before it's scrolled to.
   assert.match(html, /<video class="tweet-video" src="\/media\?url=https%3A%2F%2Fscontent\.cdninstagram\.com%2Fv%2Ffox\.mp4[^"]*" poster="[^"]*" controls playsinline preload="none">/);
   // Downloads are named like cobalt's, and fall back to the file itself.
@@ -147,7 +226,7 @@ test('several Instagram photos and videos share a carousel, each with its downlo
 test('a lone Instagram video fills its own frame', () => {
   const post = { ...igPost, text: '', media: [igPost.media[1]] };
   const html = PhibInstagram.renderPost(post, { locale: 'en' });
-  assert.doesNotMatch(html, /ig-carousel|tweet-text/);
+  assert.doesNotMatch(html, /carousel|tweet-text/);
   assert.match(html, /<div class="tweet-media ig-media" style="--ratio: 0\.5625">/);
   assert.match(html, /preload="metadata"/);
   assert.match(html, /download="instagram_C8abcDEFgh1\.mp4" aria-label="Download video"/);

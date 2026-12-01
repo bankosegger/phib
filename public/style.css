@@ -1377,28 +1377,19 @@ iframe.youtube-player {
   padding: 6px;
 }
 
-/* Instagram --------------------------------------------------------------- */
+/* Carousels --------------------------------------------------------------- */
 
-/* A lone Instagram photo fits its frame the way a video does. */
-.ig-media > .tweet-photo {
-  position: relative;
-  display: block;
-  height: 100%;
-  width: auto;
-  max-width: 100%;
-  aspect-ratio: var(--ratio, 1);
-  object-fit: contain;
-}
-
-/* Several photos and videos sit side by side in a strip that scrolls one at a
- * time, as on instagram.com. Every slide is as tall as the first one at full
- * width (--ratio on the carousel), and the others fit inside. */
-.ig-carousel {
+/* Posts with more photos and videos than a grid holds, and Instagram posts
+ * with several, show them side by side in a strip that scrolls one at a time.
+ * Every slide is as tall as --carousel-ratio (width / height) makes the
+ * carousel at full width, up to --media-height, whatever the frame's own
+ * --ratio, and its photo or video fits inside over the blurred backdrop. */
+.carousel {
   position: relative;
   margin-top: 0.75rem;
 }
 
-.ig-track {
+.carousel-track {
   display: flex;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -1409,21 +1400,25 @@ iframe.youtube-player {
   background: #000;
 }
 
-.ig-track::-webkit-scrollbar {
+.carousel-track::-webkit-scrollbar {
   display: none;
 }
 
-.ig-track > .tweet-media {
+.carousel-slide {
   flex: 0 0 100%;
-  margin: 0;
-  border-radius: 0;
-  box-shadow: none;
+  min-width: 0;
   scroll-snap-align: center;
   scroll-snap-stop: always;
 }
 
-.ig-track .tweet-video,
-.ig-track .tweet-photo {
+.carousel-slide > .tweet-media {
+  height: min(var(--media-height), calc(100cqw / var(--carousel-ratio, 1)));
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.carousel-slide > .tweet-media :is(.tweet-video, .tweet-photo) {
   position: relative;
   width: 100%;
   height: 100%;
@@ -1432,8 +1427,16 @@ iframe.youtube-player {
   object-fit: contain;
 }
 
+/* A tweet's photo opens full size. */
+.carousel-photo {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* The arrows either side, hidden at the ends, and the slide counter. */
-.ig-nav {
+.carousel-nav {
   position: absolute;
   top: 50%;
   z-index: 2;
@@ -1449,29 +1452,29 @@ iframe.youtube-player {
   transform: translateY(-50%);
 }
 
-.ig-nav[data-step='-1'] {
+.carousel-nav[data-step='-1'] {
   left: 10px;
 }
 
-.ig-nav[data-step='1'] {
+.carousel-nav[data-step='1'] {
   right: 10px;
 }
 
-.ig-nav:hover {
+.carousel-nav:hover {
   background: #fff;
   color: #000;
 }
 
-.ig-nav:active {
+.carousel-nav:active {
   transform: translateY(-50%) scale(0.92);
 }
 
-.ig-nav:disabled {
+.carousel-nav:disabled {
   opacity: 0;
   pointer-events: none;
 }
 
-.ig-counter {
+.carousel-counter {
   position: absolute;
   top: 10px;
   left: 10px;
@@ -1484,6 +1487,29 @@ iframe.youtube-player {
   font-weight: 700;
   line-height: 1.6;
   pointer-events: none;
+}
+
+.carousel-nav svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Instagram --------------------------------------------------------------- */
+
+/* A lone Instagram photo fits its frame the way a video does. */
+.ig-media > .tweet-photo {
+  position: relative;
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: var(--ratio, 1);
+  object-fit: contain;
 }
 
 /* The download button in each photo's and video's top right corner. While a
@@ -1518,7 +1544,6 @@ iframe.youtube-player {
   background: #e5484dcc;
 }
 
-.ig-nav svg,
 .media-download svg {
   width: 16px;
   height: 16px;
@@ -1537,7 +1562,7 @@ iframe.youtube-player {
   border-radius: 10px;
 }
 
-.sensitive > .tweet-media:first-child {
+.sensitive > :first-child {
   margin-top: 0;
 }
 
@@ -2356,7 +2381,7 @@ a.post-card:hover {
 
 /* Touch screens swipe through carousels instead of using the arrows. */
 @media (hover: none) {
-  .ig-nav {
+  .carousel-nav {
     display: none;
   }
 }

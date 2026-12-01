@@ -1,9 +1,10 @@
 /* Renders a tweet the way phib shows it. The page a short link opens renders it
  * on the server (lib/watch.js) and the home page renders it in the browser once
  * a link is shortened (public/script.js), from the same tweet object, so both
- * look alike; the replies (public/comments.js) use its pieces too. In the
- * browser it also handles the buttons it renders: sensitive media, ALT text,
- * Show more, Translate post and the video quality menu. */
+ * look alike; the replies (public/comments.js) use its pieces too, and
+ * Instagram posts (public/instagram.js) its carousel. In the browser it also
+ * handles the buttons it renders: sensitive media, ALT text, Show more,
+ * Translate post, the video quality menu and the carousel's arrows. */
 (function (root, factory) {
   const PhibPost = factory();
   if (typeof module === 'object' && module.exports) {
@@ -112,6 +113,8 @@
     readers:
       '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     play: '<path d="M7 4.5v15l12-7.5z"/>',
+    previous: '<path d="m15 18-6-6 6-6"/>',
+    next: '<path d="m9 18 6-6-6-6"/>',
   };
 
   function icon(name, className = 'icon') {
@@ -238,15 +241,19 @@
   }
 
   // A video or GIF in a frame as wide as the post. GIFs loop silently, as on
-  // x.com. The main one (the video a link picked) answers the quality menu.
-  function renderPlayer(item, { main = false, preload = 'metadata' } = {}) {
+  // x.com, except one on a carousel's hidden slide (autoplay: false), which
+  // waits to be scrolled to. The main one (the video a link picked) answers
+  // the quality menu.
+  function renderPlayer(item, { main = false, preload = 'metadata', autoplay = true } = {}) {
     const poster = item.thumbnail ? escapeHtml(imageUrl(item.thumbnail)) : '';
     const gif = item.type === 'gif';
     const attributes = [
       `class="tweet-video${gif ? ' gif-video' : ''}"`,
       `src="${escapeHtml(mediaUrl(item.url))}"`,
       poster ? `poster="${poster}"` : '',
-      gif ? 'autoplay loop muted playsinline' : `controls playsinline preload="${preload}"`,
+      gif
+        ? `${autoplay ? 'autoplay' : 'preload="none"'} loop muted playsinline`
+        : `controls playsinline preload="${preload}"`,
       main ? 'data-main' : '',
       item.alt ? `aria-label="${escapeHtml(item.alt)}"` : '',
     ].filter(Boolean);
@@ -275,8 +282,16 @@
     return `<div class="media-tile"><a href="${href}" aria-label="Play ${item.type === 'gif' ? 'GIF' : 'video'}">${thumb}<span class="media-play">${icon('play', 'play-icon')}</span><span class="media-badge">${label}</span></a></div>`;
   }
 
-  // One item fills the frame; several share a grid like x.com's.
+  // x.com's grid holds up to four photos and videos. Posts can have up to 20
+  // since November 2026, and readers scroll sideways through those.
+  const GRID_SIZE = 4;
+
+  // One item fills the frame; up to four share a grid like x.com's, and more
+  // scroll by in a carousel.
   function renderGallery(items, post, { preload } = {}) {
+    if (items.length > GRID_SIZE) {
+      return renderMediaCarousel(items, { preload });
+    }
     if (items.length === 1) {
       const [item] = items;
       if (item.type !== 'photo') {
@@ -285,9 +300,67 @@
       const src = escapeHtml(mediaUrl(item.url));
       return `<div class="tweet-media tweet-photos" data-count="1" style="--ratio: ${ratio(item.width, item.height)}"><img class="tweet-media-backdrop" src="${src}" alt="" />${renderTile(item, post, items)}</div>`;
     }
-    const shown = items.slice(0, 4);
-    const tiles = shown.map((item) => renderTile(item, post, items)).join('');
-    return `<div class="tweet-media tweet-photos" data-count="${shown.length}">${tiles}</div>`;
+    const tiles = items.map((item) => renderTile(item, post, items)).join('');
+    return `<div class="tweet-media tweet-photos" data-count="${items.length}">${tiles}</div>`;
+  }
+
+  // Photos and videos side by side in a strip that scrolls one at a time, with
+  // arrows either side and a counter. slides are their frames (.tweet-media),
+  // and aspect (width over height) sets how tall the carousel is at full
+  // width; each frame takes that size and fits its photo or video inside.
+  // label says what it holds, for screen readers. It's drawn at the first
+  // slide; in the browser, enhance scrolls it to start. Tweets and Instagram
+  // posts (public/instagram.js) share it.
+  function renderCarousel(slides, { aspect, label, start = 0 }) {
+    const count = slides.length;
+    const frames = slides
+      .map(
+        (slide, index) =>
+          `<div class="carousel-slide" role="group" aria-roledescription="slide" aria-label="${index + 1} of ${count}">${slide}</div>`
+      )
+      .join('');
+    return [
+      `<div class="carousel" style="--carousel-ratio: ${aspect}"${start > 0 ? ` data-start="${start}"` : ''}>`,
+      `<div class="carousel-track" role="group" aria-roledescription="carousel" aria-label="${escapeHtml(label)}" tabindex="0">${frames}</div>`,
+      `<button type="button" class="carousel-nav" data-step="-1" aria-label="Previous" disabled>${icon('previous')}</button>`,
+      `<button type="button" class="carousel-nav" data-step="1" aria-label="Next">${icon('next')}</button>`,
+      `<span class="carousel-counter">1 / ${count}</span>`,
+      '</div>',
+    ].join('');
+  }
+
+  // A slide of a tweet's carousel: a photo, which opens full size, or a video
+  // or GIF, which plays right there. Only the slide in view (current) loads
+  // straight away.
+  function renderSlide(item, { current, main, preload }) {
+    if (item.type !== 'photo') {
+      return renderPlayer(item, { main, preload: current ? preload : 'none', autoplay: current });
+    }
+    const src = escapeHtml(mediaUrl(item.url));
+    const lazy = current ? '' : ' loading="lazy"';
+    return `<div class="tweet-media"><img class="tweet-media-backdrop" src="${src}" alt=""${lazy} /><a class="carousel-photo" href="${src}" target="_blank" rel="noopener"><img class="tweet-photo" src="${src}" alt="${escapeHtml(item.alt || '')}"${lazy} /></a>${renderAlt(item)}</div>`;
+  }
+
+  // What a carousel of a tweet's media holds, for screen readers.
+  function describeMedia(items) {
+    const photos = items.filter((item) => item.type === 'photo').length;
+    if (photos === items.length) {
+      return `${photos} photos`;
+    }
+    return photos === 0 ? `${items.length} videos` : `${items.length} photos and videos`;
+  }
+
+  // A tweet's photos and videos in a carousel, opening at the video a link
+  // picked (main), which answers the quality menu. Unlike an Instagram
+  // carousel's, they each keep their own shape, so it's as tall as the
+  // tallest one at full width, and none shrinks to fit another.
+  function renderMediaCarousel(items, { main, preload = 'metadata' } = {}) {
+    const start = Math.max(items.indexOf(main), 0);
+    const slides = items.map((item, index) =>
+      renderSlide(item, { current: index === start, main: item === main, preload })
+    );
+    const aspect = Math.min(...items.map((item) => ratio(item.width, item.height)));
+    return renderCarousel(slides, { aspect, label: describeMedia(items), start });
   }
 
   // A YouTube video the post links to, playing in the post as on x.com.
@@ -308,22 +381,25 @@
     return `<div class="sensitive">${html}<div class="sensitive-cover"><p>This post may contain sensitive media.</p><button type="button" class="sensitive-show">Show</button></div></div>`;
   }
 
-  // The video a link picked plays full width, with the post's other media in a
-  // row of tiles underneath. A /photo/N link shares just that photo, so only it
-  // is shown. Otherwise all the media share a grid, or the YouTube video the
-  // post links to plays.
+  // A /photo/N link shares just that photo, so only it is shown. Posts with
+  // more media than a grid holds show them all in a carousel, opening at the
+  // video the link picked. Otherwise that video plays full width, with the
+  // post's other media in a row of tiles underneath; without one, all the
+  // media share a grid, or the YouTube video the post links to plays.
   function renderMedia(post, { target } = {}) {
     const { media, picked } = mediaOf(post, target);
     const item = picked != null ? media[picked] : undefined;
     let html;
-    if (item && item.type !== 'photo') {
+    if (item && item.type === 'photo') {
+      html = renderGallery([item], post);
+    } else if (media.length > GRID_SIZE) {
+      html = renderMediaCarousel(media, { main: item });
+    } else if (item) {
       const others = media.filter((m) => m !== item);
       const strip = others.length
         ? `<div class="media-strip">${others.map((other) => renderTile(other, post, media)).join('')}</div>`
         : '';
       html = renderPlayer(item, { main: true }) + strip;
-    } else if (item) {
-      html = renderGallery([item], post);
     } else if (media.length > 0) {
       html = renderGallery(media, post);
     } else {
@@ -665,9 +741,70 @@
     return baseLanguage((typeof navigator !== 'undefined' && navigator.language) || 'en');
   }
 
+  function prefersLessMotion() {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  // Which slide a carousel shows, from how far along it's scrolled.
+  function currentSlide(track) {
+    const index = Math.round(track.scrollLeft / Math.max(track.clientWidth, 1));
+    return Math.min(Math.max(index, 0), track.children.length - 1);
+  }
+
+  // Sets a carousel's counter and arrows to the slide in view. Only that slide
+  // plays: a video scrolled away from pauses, and a GIF, which has no controls
+  // to start it with, plays once scrolled to (unless it got them for a reader
+  // who prefers less motion).
+  function updateCarousel(track) {
+    const carousel = track.parentElement;
+    const index = currentSlide(track);
+    const slides = Array.from(track.children);
+    carousel.querySelector('.carousel-counter').textContent = `${index + 1} / ${slides.length}`;
+    for (const button of carousel.querySelectorAll('.carousel-nav')) {
+      const to = index + Number(button.dataset.step);
+      button.disabled = to < 0 || to >= slides.length;
+    }
+    slides.forEach((slide, i) => {
+      const video = slide.querySelector('video');
+      if (!video) {
+        return;
+      }
+      if (i !== index) {
+        video.pause();
+      } else if (video.paused && video.classList.contains('gif-video') && !video.controls) {
+        video.play().catch(() => {});
+      }
+    });
+  }
+
+  // Once per frame at most, however fast the scroll events come.
+  const scheduled = new WeakSet();
+
+  function onScroll(event) {
+    const track = event.target;
+    if (!(track instanceof Element) || !track.classList.contains('carousel-track') || scheduled.has(track)) {
+      return;
+    }
+    scheduled.add(track);
+    requestAnimationFrame(() => {
+      scheduled.delete(track);
+      updateCarousel(track);
+    });
+  }
+
+  // The arrows scroll a carousel one slide along.
+  function step(button) {
+    const track = button.parentElement.querySelector('.carousel-track');
+    track.scrollTo({
+      left: (currentSlide(track) + Number(button.dataset.step)) * track.clientWidth,
+      behavior: prefersLessMotion() ? 'auto' : 'smooth',
+    });
+  }
+
   // Sets up what depends on the layout or the reader: Translate shows for posts
   // in another language than the reader's, Show more for long posts that don't
-  // fit, and GIFs hold still for readers who prefer less motion.
+  // fit, GIFs hold still for readers who prefer less motion, and carousels
+  // open at the video their link picked.
   function enhance(root) {
     for (const button of root.querySelectorAll('.post-translate')) {
       button.hidden = baseLanguage(button.dataset.lang) === readerLanguage();
@@ -681,12 +818,18 @@
         more.hidden = !overflows;
       }
     }
-    if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (prefersLessMotion()) {
       for (const video of root.querySelectorAll('video.gif-video')) {
         video.removeAttribute('autoplay');
         video.pause();
         video.controls = true;
       }
+    }
+    // After the GIFs, so a carousel opening at one knows whether to play it.
+    for (const carousel of root.querySelectorAll('.carousel[data-start]')) {
+      const track = carousel.querySelector('.carousel-track');
+      track.scrollLeft = Number(carousel.dataset.start) * track.clientWidth;
+      updateCarousel(track);
     }
   }
 
@@ -737,6 +880,8 @@
       button.textContent = clamped ? 'Show more' : 'Show less';
     } else if (button.classList.contains('post-translate')) {
       translate(button);
+    } else if (button.classList.contains('carousel-nav')) {
+      step(button);
     }
   }
 
@@ -769,6 +914,8 @@
   if (typeof document !== 'undefined') {
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
+    // Scroll events don't bubble, so carousels are heard while capturing.
+    document.addEventListener('scroll', onScroll, true);
     enhance(document);
   }
 
@@ -789,6 +936,7 @@
     renderAvatar,
     renderRichText,
     renderAttachments,
+    renderCarousel,
     enhance,
   };
 });
