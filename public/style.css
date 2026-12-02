@@ -232,9 +232,10 @@ form[aria-busy="true"] button[type="submit"] {
   margin: 0 0 0.4rem;
 }
 
-/* The wordmark: a big italic serif that loads as a long "Phhhhhib" and
+/* The wordmark: a big italic serif that loads as a long "Phhhhhhhhhib" and
  * collapses into "Phib", the way a link gets shortened. Shrinking the font
- * size of the extra letters closes the gap with no measuring. */
+ * size of the extra letters closes the gap with no measuring. Eight extra
+ * h's are as many as fit across the card. */
 .logo {
   display: inline-block;
   font-family: "Instrument Serif", Georgia, serif;
@@ -266,6 +267,10 @@ form[aria-busy="true"] button[type="submit"] {
 .logo-extra > span:nth-child(2) { animation-delay: 0.83s; }
 .logo-extra > span:nth-child(3) { animation-delay: 0.91s; }
 .logo-extra > span:nth-child(4) { animation-delay: 0.99s; }
+.logo-extra > span:nth-child(5) { animation-delay: 1.07s; }
+.logo-extra > span:nth-child(6) { animation-delay: 1.15s; }
+.logo-extra > span:nth-child(7) { animation-delay: 1.23s; }
+.logo-extra > span:nth-child(8) { animation-delay: 1.31s; }
 
 .logo-dot {
   font-style: normal;
