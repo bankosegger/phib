@@ -248,6 +248,63 @@ test('resolveInstagram falls back to the embed page', async (t) => {
   ]);
 });
 
+// A single photo's embed page, trimmed to what phib reads. Instagram leaves
+// single photos out of the page's JSON and only shows them in its HTML, with
+// the photo's frame as tall as the photo (frame), or square without a height.
+function photoEmbed({ frame = 'padding-bottom: 125%;' } = {}) {
+  const attr = (value) => value.replace(/&/g, '&amp;');
+  const photo = attr(cdn('photo.jpg'));
+  return `<script>(new ServerJS()).handle({"require":[["EmbedSimple","init",[],[{"isRichEmbed":false,"isSidecar":false,"contextJSON":null}]],["Other","run",[],[]]]});</script>
+<div class="Embed" data-permalink="https://www.instagram.com/p/C7photoCODE/" data-media-type="GraphImage" data-media-id="1">
+<div class="Header"><div class="AvatarContainer"><i class="Sprite StoryRing"></i><a class="Avatar InsideRing" href="https://www.instagram.com/natgeo/"><img src="${attr(cdn('avatar.jpg'))}" alt="natgeo" /></a></div>
+<div class="HeaderText"><a class="Username" href="https://www.instagram.com/natgeo/"><span class="UsernameText">natgeo</span><i class="Sprite VerifiedSprite img"><u>Verified</u></i></a></div></div>
+<div class="Content EmbedFrame" style="${frame}"><a class="EmbeddedMedia" href="https://www.instagram.com/p/C7photoCODE/"><img class="EmbeddedMediaImage" alt="Instagram post shared by &#064;natgeo" src="${photo}" srcset="${photo} 1440w,${attr(cdn('photo-small.jpg'))} 1080w,${attr(cdn('photo-square.jpg'))} 1080w" /></a></div>
+<div class="SocialProof"><a href="https://www.instagram.com/p/C7photoCODE/">12,345 likes</a></div>
+<div class="Caption"><a class="CaptionUsername" href="https://www.instagram.com/natgeo/">natgeo</a><br /><br />Photo by <a href="https://www.instagram.com/nat.geo/">&#064;nat.geo</a> &amp; friends: &quot;1 &lt; 2&quot; 🦊<br /><br /><a href="/explore/tags/wildlife/">#wildlife</a><div class="CaptionComments"><a class="CaptionCommentsExpand" href="https://www.instagram.com/p/C7photoCODE/">View all 1,067 comments</a></div></div>
+</div>`;
+}
+
+test("resolveInstagram reads a single photo from the embed page's HTML", async (t) => {
+  let page = photoEmbed();
+  stubFetch(t, (url) => {
+    if (url.startsWith('https://i.instagram.com/')) {
+      return json({ message: 'login_required', status: 'fail' }, 403);
+    }
+    if (url === 'https://www.instagram.com/p/C7photoCODE/embed/captioned/') {
+      return new Response(page, { status: 200, headers: { 'content-type': 'text/html' } });
+    }
+    throw new Error(`Unexpected request to ${url}`);
+  });
+
+  const { url, instagram } = await resolveInstagram({ shortcode: 'C7photoCODE' });
+  assert.equal(url, 'https://www.instagram.com/p/C7photoCODE/');
+  // The page doesn't say when it was posted or where, or the author's name.
+  assert.deepEqual(JSON.parse(JSON.stringify(instagram)), {
+    v: INSTAGRAM_VERSION,
+    shortcode: 'C7photoCODE',
+    url: 'https://www.instagram.com/p/C7photoCODE/',
+    text: 'Photo by @nat.geo & friends: "1 < 2" 🦊\n\n#wildlife',
+    links: [
+      { start: 9, end: 17, url: 'https://www.instagram.com/nat.geo/' },
+      { start: 41, end: 50, url: 'https://www.instagram.com/explore/tags/wildlife/' },
+    ],
+    author: {
+      name: 'natgeo',
+      handle: 'natgeo',
+      avatar: cdn('avatar.jpg'),
+      url: 'https://www.instagram.com/natgeo/',
+      verified: 'blue',
+    },
+    stats: { likes: 12345, comments: 1067 },
+    media: [{ type: 'photo', url: cdn('photo.jpg'), width: 1440, height: 1800 }],
+    expires: new Date(expires * 1000).toISOString(),
+  });
+
+  page = photoEmbed({ frame: '' });
+  const square = await resolveInstagram({ shortcode: 'C7photoCODE' });
+  assert.deepEqual(square.instagram.media, [{ type: 'photo', url: cdn('photo.jpg'), width: 1440, height: 1440 }]);
+});
+
 test("resolveInstagram falls back to the GraphQL API, with the tokens of the post's page", async (t) => {
   const page =
     '<script>["LSD",[],{"token":"AVpage-lsd"},323],["InstagramSecurityConfig",[],{"csrf_token":"page-csrf"},4],["PolarisSiteData",[],{"device_id":"DEV-1","machine_id":"MID-1"},5]</script>';

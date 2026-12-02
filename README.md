@@ -56,7 +56,7 @@ And for Instagram: replace `instagram.com` with the short domain, e.g. `pb3p.uk/
 Instagram has no public API for posts, so phib looks them up the way [cobalt](https://cobalt.tools) does, trying each of these in turn until one answers:
 
 1. Instagram's mobile app API: its oEmbed endpoint gives the post's media id, and its media info endpoint the post
-2. The page Instagram's embeds load (`/p/<shortcode>/embed/captioned/`)
+2. The page Instagram's embeds load (`/p/<shortcode>/embed/captioned/`), which carries videos and carousels as JSON but shows single photos only in its HTML, without their date, location or the author's name
 3. The GraphQL query instagram.com's web app loads posts with, sent with the tokens the post's page hands out to logged-out visitors
 
 All of these work without logging in, but Instagram turns some servers away, and only shows some posts (like age-restricted ones) to logged-in visitors. Setting `INSTAGRAM_COOKIE` to the `Cookie` header of a logged-in instagram.com session makes phib try each again with it. Use an account you don't mind Instagram rate limiting or locking. When nothing works, the error in the logs says what each way got. Stories aren't supported.
