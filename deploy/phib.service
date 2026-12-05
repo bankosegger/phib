@@ -1,0 +1,18 @@
+# systemd unit for phib: copy to /etc/systemd/system/phib.service, set
+# WorkingDirectory to the repo checkout and User to the account that owns it,
+# then: systemctl daemon-reload && systemctl enable --now phib
+[Unit]
+Description=phib URL shortener
+After=network.target
+
+[Service]
+Type=simple
+User=phib
+WorkingDirectory=/opt/phib
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

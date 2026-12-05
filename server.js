@@ -21,7 +21,7 @@ const { NotFoundError } = require('./lib/util');
 const { renderWatchPage, renderYouTubePage, renderInstagramPage, renderErrorPage } = require('./lib/watch');
 
 const PORT = process.env.PORT || 3000;
-// Vercel caps function responses at 4.5 MB, so video is served in ranges up to this size.
+// Video is served in ranges up to this size, so a download streams in chunks of a few megabytes.
 const MEDIA_CHUNK = 4 * 1024 * 1024;
 // Longer addresses are refused rather than stored.
 const MAX_URL_LENGTH = 8192;
@@ -328,7 +328,7 @@ app.get('/api/admin/links', requireAdmin, async (req, res) => {
   try {
     const codes = await listCodes();
     const links = [];
-    // Batches keep each Upstash request, and its answer, well under the size limit.
+    // Batches keep each Redis request, and its answer, small.
     for (let i = 0; i < codes.length; i += 100) {
       const batch = codes.slice(i, i + 100);
       const values = await redis.mget(...batch.flatMap((code) => [`url:${code}`, `clicks:${code}`]));
@@ -391,7 +391,7 @@ async function fetchMedia(url, headers, signal) {
 }
 
 // The Range header to ask the media server for, capped so one response stays
-// under Vercel's size limit. Undefined when the request has no Range.
+// a few megabytes. Undefined when the request has no Range.
 function mediaRange(header) {
   const match = /^bytes=(\d+)-(\d*)$/.exec(header || '');
   if (!match) {
@@ -434,8 +434,8 @@ app.get('/media', async (req, res) => {
     clearTimeout(timer);
   }
 
-  // Failures aren't cached: Vercel's CDN would otherwise keep serving a
-  // passing hiccup of Twitter's or Instagram's for a whole day.
+  // Failures aren't cached, so a passing hiccup of Twitter's or Instagram's
+  // isn't served again from a cache.
   const type = upstream.headers.get('content-type') || '';
   if (!upstream.ok || !/^(?:image|video)\//i.test(type)) {
     await upstream.body?.cancel().catch(() => {});
@@ -468,7 +468,7 @@ app.get('/media', async (req, res) => {
   }
 });
 
-// URL mode: prefixing a link with the short domain (pb3p.uk/https://...) opens the
+// URL mode: prefixing a link with the short domain (phib.fyi/https://...) opens the
 // home page with that link shortened. originalUrl keeps the link's own query string,
 // and proxies may have collapsed the "//" after the scheme.
 app.get(/^\/https?:/i, (req, res) => {
@@ -495,7 +495,7 @@ async function sendProxyPage(res, next, lookup, render, label) {
 }
 
 // Proxy mode for Twitter/X: swapping x.com for the short domain
-// (pb3p.uk/user/status/123) shows the post in phib.
+// (phib.fyi/user/status/123) shows the post in phib.
 app.get(/^\/(?:\w+|i\/web)\/status\/\d+(?:\/(?:video|photo)\/\d+)?\/?$/, (req, res, next) =>
   sendProxyPage(
     res,
@@ -507,7 +507,7 @@ app.get(/^\/(?:\w+|i\/web)\/status\/\d+(?:\/(?:video|photo)\/\d+)?\/?$/, (req, r
 );
 
 // Proxy mode for YouTube: swapping youtube.com for the short domain
-// (pb3p.uk/watch?v=... or pb3p.uk/shorts/...) shows the video in phib.
+// (phib.fyi/watch?v=... or phib.fyi/shorts/...) shows the video in phib.
 app.get(/^\/(watch|shorts\/[\w-]{11})\/?$/, (req, res, next) => {
   const value = `https://www.youtube.com${req.originalUrl}`;
   if (!parseVideo(value)) {
@@ -523,7 +523,7 @@ app.get(/^\/(watch|shorts\/[\w-]{11})\/?$/, (req, res, next) => {
 });
 
 // Proxy mode for Instagram: swapping instagram.com for the short domain
-// (pb3p.uk/p/..., pb3p.uk/reel/..., pb3p.uk/share/...) shows the post in phib.
+// (phib.fyi/p/..., phib.fyi/reel/..., phib.fyi/share/...) shows the post in phib.
 app.get(/^\/(?:(?:[\w.]{1,30}\/)?(?:p|reels?|tv)\/[\w-]{1,64}|share\/(?:(?:p|reels?)\/)?[\w-]{1,64})\/?$/, (req, res, next) => {
   const post = parseInstagram(`https://www.instagram.com${req.path}`);
   if (!post) {
@@ -583,7 +583,7 @@ app.get('/:code', async (req, res, next) => {
     }
     const data = parseRecord(record);
     const { target, youtube } = data;
-    // Awaited because Vercel can freeze the function as soon as the response is sent.
+    // Awaited so the click is counted before the answer is sent.
     await redis.incr(`clicks:${code}`).catch((err) => console.error(err));
     if (data.tweet) {
       if (data.tweet.v !== TWEET_VERSION) {

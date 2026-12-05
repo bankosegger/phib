@@ -1,15 +1,28 @@
 # short-url
 
-Minimal URL shortener built on Express and Upstash Redis. Runs on Vercel.
+Minimal URL shortener built on Express and Redis, self-hosted on a plain Node server.
 
 ## Setup
 
 ```sh
-cp .env.example .env   # fill in Upstash credentials, SHORT_DOMAIN and ADMIN_TOKEN
+cp .env.example .env   # fill in REDIS_URL, SHORT_DOMAIN and ADMIN_TOKEN
 npm install
 npm start              # http://localhost:3000
 npm test               # runs offline: Redis, FxTwitter, YouTube and Instagram are stubbed
 ```
+
+## Self-hosting on a VPS
+
+Nothing in phib is tied to a hosting platform; it runs as one Node process backed by its own Redis. To run it on a VPS:
+
+1. Install Node 20+ and Redis (`apt install redis-server`, or run Redis in Docker: `docker run -d --name redis -p 127.0.0.1:6379:6379 redis:7`)
+2. Clone this repo and run `npm ci`
+3. Copy `.env.example` to `.env` and set `REDIS_URL` (`redis://localhost:6379`, `rediss://...` for TLS, `redis://:password@host:6379/0` when a password is set), `SHORT_DOMAIN` to your short domain and `ADMIN_TOKEN`
+4. Point the short domain's A record at the VPS
+5. Run the app under systemd with [deploy/phib.service](deploy/phib.service): copy it to `/etc/systemd/system/`, set `WorkingDirectory` and `User`, then `systemctl enable --now phib`
+6. Put nginx in front for TLS with [deploy/nginx.conf](deploy/nginx.conf): issue a certificate with certbot for the short domain, copy the config to `/etc/nginx/sites-available/phib`, symlink it into `sites-enabled`, then `nginx -t && systemctl reload nginx`
+
+`PORT` defaults to 3000, which is where nginx proxies to; `/media` is proxied with buffering off so video range requests stream through. Updates deploy with `git pull && npm ci && systemctl restart phib`.
 
 `INSTAGRAM_COOKIE` is optional; see [Instagram](#instagram).
 
@@ -41,15 +54,15 @@ npm test               # runs offline: Redis, FxTwitter, YouTube and Instagram a
 
 ## URL mode
 
-Put the short domain in front of any link, e.g. `pb3p.uk/https://x.com/mitsuhiko/status/2113248077532545057`, to open phib with that link shortened. As when pasting a link, Twitter/X posts, YouTube videos and Instagram posts first ask whether to make a plain short link or open them in phib.
+Put the short domain in front of any link, e.g. `phib.fyi/https://x.com/mitsuhiko/status/2113248077532545057`, to open phib with that link shortened. As when pasting a link, Twitter/X posts, YouTube videos and Instagram posts first ask whether to make a plain short link or open them in phib.
 
 ## Proxy mode
 
-Replace `x.com` (or `twitter.com`) in a post link with the short domain, e.g. `pb3p.uk/mitsuhiko/status/2113248077532545057` (or `pb3p.uk/i/web/status/...`), to see the post in phib without creating a short link. A trailing `/video/N` picks the Nth video; `/photo/N` picks the Nth photo and marks it on the page.
+Replace `x.com` (or `twitter.com`) in a post link with the short domain, e.g. `phib.fyi/mitsuhiko/status/2113248077532545057` (or `phib.fyi/i/web/status/...`), to see the post in phib without creating a short link. A trailing `/video/N` picks the Nth video; `/photo/N` picks the Nth photo and marks it on the page.
 
-The same works for YouTube: `pb3p.uk/watch?v=dQw4w9WgXcQ`, `pb3p.uk/shorts/<id>`, or `pb3p.uk/dQw4w9WgXcQ` in place of `youtu.be/dQw4w9WgXcQ`.
+The same works for YouTube: `phib.fyi/watch?v=dQw4w9WgXcQ`, `phib.fyi/shorts/<id>`, or `phib.fyi/dQw4w9WgXcQ` in place of `youtu.be/dQw4w9WgXcQ`.
 
-And for Instagram: replace `instagram.com` with the short domain, e.g. `pb3p.uk/reel/<shortcode>`, `pb3p.uk/p/<shortcode>` or `pb3p.uk/share/<id>`.
+And for Instagram: replace `instagram.com` with the short domain, e.g. `phib.fyi/reel/<shortcode>`, `phib.fyi/p/<shortcode>` or `phib.fyi/share/<id>`.
 
 ## Instagram
 
@@ -61,7 +74,7 @@ Instagram has no public API for posts, so phib looks them up the way [cobalt](ht
 
 All of these work without logging in, but Instagram turns some servers away, and only shows some posts (like age-restricted ones) to logged-in visitors. Setting `INSTAGRAM_COOKIE` to the `Cookie` header of a logged-in instagram.com session makes phib try each again with it. Use an account you don't mind Instagram rate limiting or locking. When nothing works, the error in the logs says what each way got. Stories aren't supported.
 
-Instagram's media servers don't let other sites show their files, so the page loads them through `/media`, which also serves Twitter's. Their addresses are signed and expire after a few days, so short links point to the post itself, and a link whose media is about to expire is looked up again when it's opened (if Instagram doesn't answer, it shows as saved and tries again next time). The download buttons fetch each file through `/media` a few megabytes at a time, which keeps each response under Vercel's limit, and fall back to opening the file on Instagram's servers.
+Instagram's media servers don't let other sites show their files, so the page loads them through `/media`, which also serves Twitter's. Their addresses are signed and expire after a few days, so short links point to the post itself, and a link whose media is about to expire is looked up again when it's opened (if Instagram doesn't answer, it shows as saved and tries again next time). The download buttons fetch each file through `/media` a few megabytes at a time, so large videos stream in chunks, and fall back to opening the file on Instagram's servers.
 
 ## Admin
 

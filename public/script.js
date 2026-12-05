@@ -421,7 +421,7 @@ async function shorten(view) {
         instagramPost: view && kind === 'instagram',
       }),
     });
-    // Vercel answers timeouts with a page rather than JSON.
+    // A proxy in front can answer a timeout with a page rather than JSON.
     data = await res.json().catch(() => ({}));
   } catch {
     showError('Could not reach the server. Please try again.');
@@ -486,7 +486,7 @@ historyToggleEl.addEventListener('click', () => {
 renderHistory();
 loadLinkCount();
 
-// URL mode: the server sends pb3p.uk/https://... here as /?url=..., which is
+// URL mode: the server sends phib.fyi/https://... here as /?url=..., which is
 // shortened right away.
 const prefilled = new URLSearchParams(location.search).get('url');
 if (prefilled) {
