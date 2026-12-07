@@ -12,5 +12,5 @@ function describeTarget(item) {
   if (item.instagram) {
     return item.instagram.text ? `@${item.instagram.handle}: ${item.instagram.text}` : `@${item.instagram.handle}`;
   }
-  return (item.source || item.target).replace(/^https?:\/\/(www\.)?/, '');
+  return (item.source || item.target || '').replace(/^https?:\/\/(www\.)?/, '');
 }

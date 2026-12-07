@@ -10,6 +10,8 @@ Type=simple
 User=phib
 WorkingDirectory=/opt/phib
 Environment=NODE_ENV=production
+# Only nginx reaches the app; port 3000 isn't open to the internet over plain HTTP.
+Environment=HOST=127.0.0.1
 ExecStart=/usr/bin/node server.js
 Restart=on-failure
 RestartSec=2

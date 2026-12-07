@@ -15,14 +15,14 @@ npm test               # runs offline: Redis, FxTwitter, YouTube and Instagram a
 
 Nothing in phib is tied to a hosting platform; it runs as one Node process backed by its own Redis. To run it on a VPS:
 
-1. Install Node 20+ and Redis (`apt install redis-server`, or run Redis in Docker: `docker run -d --name redis -p 127.0.0.1:6379:6379 redis:7`)
+1. Install Node 22+ and Redis, with its append-only file on so a crash loses at most a second of new links rather than up to an hour: `apt install redis-server`, then set `appendonly yes` in `/etc/redis/redis.conf` and restart it; or run it in Docker, restarting with the VPS and keeping its data in a volume: `docker run -d --name redis --restart unless-stopped -p 127.0.0.1:6379:6379 -v phib-redis:/data redis:7 redis-server --appendonly yes`
 2. Clone this repo and run `npm ci`
 3. Copy `.env.example` to `.env` and set `REDIS_URL` (`redis://localhost:6379`, `rediss://...` for TLS, `redis://:password@host:6379/0` when a password is set), `SHORT_DOMAIN` to your short domain and `ADMIN_TOKEN`
 4. Point the short domain's A record at the VPS
 5. Run the app under systemd with [deploy/phib.service](deploy/phib.service): copy it to `/etc/systemd/system/`, set `WorkingDirectory` and `User`, then `systemctl enable --now phib`
 6. Put nginx in front for TLS with [deploy/nginx.conf](deploy/nginx.conf): issue a certificate with certbot for the short domain, copy the config to `/etc/nginx/sites-available/phib`, symlink it into `sites-enabled`, then `nginx -t && systemctl reload nginx`
 
-`PORT` defaults to 3000, which is where nginx proxies to; `/media` is proxied with buffering off so video range requests stream through. Updates deploy with `git pull && npm ci && systemctl restart phib`.
+`PORT` defaults to 3000, which is where nginx proxies to, and `HOST` to every interface; the systemd unit sets `HOST=127.0.0.1`, so the app is only reached through nginx. `/media` is proxied with buffering off so video range requests stream through. Updates deploy with `git pull && npm ci && systemctl restart phib`.
 
 `INSTAGRAM_COOKIE` is optional; see [Instagram](#instagram).
 
@@ -80,5 +80,5 @@ Instagram's media servers don't let other sites show their files, so the page lo
 
 `/admin` lists every short link with its target, creation date and click count, and can delete links. Sign in with the `ADMIN_TOKEN` environment variable; leaving it unset disables the dashboard. The page uses these endpoints, which expect an `Authorization: Bearer <ADMIN_TOKEN>` header:
 
-- `GET /api/admin/links` returns `{ links: [{ code, shortUrl, target, createdAt, clicks, tweet, youtube, instagram }] }`
+- `GET /api/admin/links` returns `{ links: [{ code, shortUrl, target, createdAt, clicks, tweet, youtube, instagram }] }`; `target` and `createdAt` are `null` for a link whose record can't be read, which opens as not found
 - `DELETE /api/admin/links/:code` deletes a link and its click count

@@ -90,14 +90,20 @@ function render() {
 
     const targetCell = document.createElement('td');
     targetCell.className = 'admin-target';
-    const target = document.createElement('a');
-    const shown = link.tweet || link.youtube || link.instagram;
-    target.href = shown ? shown.url : link.target;
-    target.target = '_blank';
-    target.rel = 'noopener';
-    target.textContent = describeTarget(link);
-    target.title = link.target;
-    targetCell.appendChild(target);
+    if (link.target) {
+      const target = document.createElement('a');
+      const shown = link.tweet || link.youtube || link.instagram;
+      target.href = shown ? shown.url : link.target;
+      target.target = '_blank';
+      target.rel = 'noopener';
+      target.textContent = describeTarget(link);
+      target.title = link.target;
+      targetCell.appendChild(target);
+    } else {
+      // The server couldn't read what was saved, so the link leads nowhere.
+      targetCell.classList.add('admin-muted');
+      targetCell.textContent = 'Unreadable record';
+    }
 
     const createdCell = document.createElement('td');
     createdCell.className = 'admin-muted';

@@ -8,39 +8,53 @@ const Module = require('node:module');
 process.env.SHORT_DOMAIN = 'phib.test';
 process.env.ADMIN_TOKEN = 'test-admin-token';
 
+// Stands in for ioredis's client underneath lib/redis.js. Like Redis it only
+// keeps strings, and like ioredis it turns anything else into one with
+// String(), so a record handed over as an object is stored as
+// "[object Object]" here too.
 const store = new Map();
 const redisCalls = [];
-const redis = {
+class FakeRedis {
   async get(key) {
     redisCalls.push(key);
-    return store.has(key) ? structuredClone(store.get(key)) : null;
-  },
-  async set(key, value, { nx, xx } = {}) {
-    if ((nx && store.has(key)) || (xx && !store.has(key))) {
+    return store.get(key) ?? null;
+  }
+  async set(key, value, flag) {
+    if ((flag === 'NX' && store.has(key)) || (flag === 'XX' && !store.has(key))) {
       return null;
     }
-    store.set(key, structuredClone(value));
+    store.set(key, String(value));
     return 'OK';
-  },
+  }
   async incr(key) {
-    store.set(key, (store.get(key) || 0) + 1);
-    return store.get(key);
-  },
+    const value = Number(store.get(key) ?? 0) + 1;
+    store.set(key, String(value));
+    return value;
+  }
   async mget(...keys) {
-    return keys.map((key) => (store.has(key) ? structuredClone(store.get(key)) : null));
-  },
+    redisCalls.push(...keys);
+    return keys.map((key) => store.get(key) ?? null);
+  }
+  async del(...keys) {
+    return keys.filter((key) => store.delete(key)).length;
+  }
   // All matching keys in one go, where Redis pages through them.
-  async scan(cursor, { match }) {
-    const prefix = match.replace(/\*$/, '');
+  async scan(cursor, ...args) {
+    const prefix = args[args.indexOf('MATCH') + 1].replace(/\*$/, '');
     return ['0', [...store.keys()].filter((key) => key.startsWith(prefix))];
-  },
-};
-const redisPath = require.resolve('../lib/redis');
-const redisModule = new Module(redisPath);
-redisModule.filename = redisPath;
-redisModule.loaded = true;
-redisModule.exports = redis;
-require.cache[redisPath] = redisModule;
+  }
+}
+const ioredisPath = require.resolve('ioredis');
+const ioredisModule = new Module(ioredisPath);
+ioredisModule.filename = ioredisPath;
+ioredisModule.loaded = true;
+ioredisModule.exports = { Redis: FakeRedis };
+require.cache[ioredisPath] = ioredisModule;
+
+// A saved link's record, as the server stored it.
+function savedRecord(code) {
+  return JSON.parse(store.get(`url:${code}`));
+}
 
 const app = require('../server');
 
@@ -101,8 +115,70 @@ test('shortens a link and redirects to it, counting the click', async () => {
   assert.equal(open.status, 302);
   assert.equal(open.headers.get('location'), 'https://example.com/some/page?q=1');
   assert.equal(open.headers.get('referrer-policy'), 'no-referrer');
-  assert.equal(store.get(`clicks:${code}`), 1);
+  assert.equal(store.get(`clicks:${code}`), '1');
   assert.equal(open.headers.get('x-powered-by'), null);
+
+  const stats = await fetch(`${base}/api/stats/${code}`);
+  assert.equal(stats.status, 200);
+  assert.deepEqual(await stats.json(), {
+    code,
+    target: 'https://example.com/some/page?q=1',
+    createdAt: savedRecord(code).createdAt,
+    clicks: 1,
+  });
+});
+
+// Links saved before lib/redis.js wrote JSON were stored as "[object Object]".
+test('a record that cannot be read is not found, and the admin can see and delete it', async () => {
+  store.set('url:broken', '[object Object]');
+  store.set('clicks:broken', '3');
+  assert.equal((await fetch(`${base}/broken`)).status, 404);
+  assert.equal((await fetch(`${base}/api/stats/broken`)).status, 404);
+
+  const headers = { Authorization: 'Bearer test-admin-token' };
+  const res = await fetch(`${base}/api/admin/links`, { headers });
+  assert.equal(res.status, 200);
+  const { links } = await res.json();
+  assert.deepEqual(
+    links.find((link) => link.code === 'broken'),
+    {
+      code: 'broken',
+      shortUrl: 'https://phib.test/broken',
+      target: null,
+      createdAt: null,
+      clicks: 3,
+      tweet: null,
+      youtube: null,
+      instagram: null,
+    }
+  );
+  assert.ok(links.some((link) => link.target === 'https://example.com/some/page?q=1'));
+
+  const removed = await fetch(`${base}/api/admin/links/broken`, { method: 'DELETE', headers });
+  assert.equal(removed.status, 204);
+  assert.equal(store.has('url:broken'), false);
+  assert.equal(store.has('clicks:broken'), false);
+});
+
+test('the admin endpoints need the admin token', async () => {
+  for (const token of [undefined, 'wrong', 'test-admin-token-but-longer']) {
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    assert.equal((await fetch(`${base}/api/admin/links`, { headers })).status, 401);
+    assert.equal((await fetch(`${base}/api/admin/links/abc123`, { method: 'DELETE', headers })).status, 401);
+  }
+});
+
+test('the home and 404 pages give link previews full picture addresses', async () => {
+  for (const [path, status] of [
+    ['/', 200],
+    ['/no/such/page', 404],
+  ]) {
+    const res = await fetch(`${base}${path}`);
+    assert.equal(res.status, status);
+    const html = await res.text();
+    assert.match(html, /<meta property="og:image" content="https:\/\/phib\.test\/favicons\/[\w.-]+\.png" \/>/);
+    assert.doesNotMatch(html, /content="\//);
+  }
 });
 
 function savedLinks() {
@@ -309,15 +385,15 @@ test('opens Instagram posts in phib, and looks them up again before their media 
   assert.match(html, /<script src="\/instagram\.js"><\/script>/);
 
   // Once they're about to expire, the post is looked up again and saved back.
-  const record = store.get(`url:${code}`);
+  const record = savedRecord(code);
   record.instagram.expires = new Date(Date.now() + 60 * 1000).toISOString();
   record.instagram.media[0].url = 'https://scontent-vie1-1.cdninstagram.com/v/old.mp4';
-  store.set(`url:${code}`, record);
+  store.set(`url:${code}`, JSON.stringify(record));
   page = await fetch(`${base}/${code}`);
   html = await page.text();
   assert.ok(asked > 0);
   assert.doesNotMatch(html, /old\.mp4/);
-  const saved = store.get(`url:${code}`).instagram;
+  const saved = savedRecord(code).instagram;
   assert.equal(saved.media[0].url, igMedia('reel.mp4'));
   assert.ok(Date.parse(saved.expires) > Date.now() + 24 * 60 * 60 * 1000);
 });

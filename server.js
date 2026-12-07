@@ -1,5 +1,6 @@
 require('dotenv').config();
 
+const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 const { Readable } = require('stream');
@@ -21,6 +22,9 @@ const { NotFoundError } = require('./lib/util');
 const { renderWatchPage, renderYouTubePage, renderInstagramPage, renderErrorPage } = require('./lib/watch');
 
 const PORT = process.env.PORT || 3000;
+// Every interface when unset; deploy/phib.service keeps it to 127.0.0.1, so
+// the app is only reached through nginx, over TLS.
+const HOST = process.env.HOST || undefined;
 // Video is served in ranges up to this size, so a download streams in chunks of a few megabytes.
 const MEDIA_CHUNK = 4 * 1024 * 1024;
 // Longer addresses are refused rather than stored.
@@ -41,7 +45,16 @@ const SHORT_HOST = SHORT_DOMAIN.toLowerCase().replace(/^www\./, '');
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { index: false }));
+
+// Link previews only load pictures from full addresses, so the home and 404
+// pages get the short domain put in front of theirs.
+async function sendPage(res, name, status = 200) {
+  const html = await fs.readFile(path.join(__dirname, 'public', name), 'utf8');
+  res.status(status).send(html.replaceAll('content="/', `content="https://${SHORT_DOMAIN}/`));
+}
+
+app.get('/', (req, res, next) => sendPage(res, 'index.html').catch(next));
 
 function isValidUrl(value) {
   try {
@@ -73,8 +86,10 @@ function isTweetId(value) {
   return /^\d{1,20}$/.test(value);
 }
 
+// A saved link, or null when its record can't be read, like the ones stored as
+// "[object Object]" before lib/redis.js wrote JSON.
 function parseRecord(record) {
-  return typeof record === 'string' ? JSON.parse(record) : record;
+  return record && typeof record === 'object' && typeof record.target === 'string' ? record : null;
 }
 
 // Logs an unexpected failure and answers 500, so routes don't repeat it.
@@ -194,12 +209,12 @@ app.get('/api/stats/:code', async (req, res) => {
     return jsonError(res, 404, 'Short URL not found.');
   }
   try {
-    const [record, clicks] = await redis.mget(`url:${code}`, `clicks:${code}`);
+    const [saved, clicks] = await redis.mget(`url:${code}`, `clicks:${code}`);
+    const record = parseRecord(saved);
     if (!record) {
       return jsonError(res, 404, 'Short URL not found.');
     }
-    const { target, createdAt } = parseRecord(record);
-    res.json({ code, target, createdAt, clicks: Number(clicks) || 0 });
+    res.json({ code, target: record.target, createdAt: record.createdAt, clicks: Number(clicks) || 0 });
   } catch (err) {
     serverError(res, err);
   }
@@ -309,9 +324,10 @@ async function listCodes() {
 }
 
 // What the admin list shows of a saved link: the details of its post or video
-// in short, since the stored ones are a few kilobytes each.
-function adminLink(code, record, clicks) {
-  const { target, createdAt, tweet, youtube, instagram } = parseRecord(record);
+// in short, since the stored ones are a few kilobytes each. A record that
+// can't be read is listed without a target, so it can be deleted.
+function adminLink(code, saved, clicks) {
+  const { target = null, createdAt = null, tweet, youtube, instagram } = parseRecord(saved) || {};
   return {
     code,
     shortUrl: shortUrl(code),
@@ -566,8 +582,8 @@ app.get('/:code', async (req, res, next) => {
     return next();
   }
   try {
-    const record = await redis.get(`url:${code}`);
-    if (!record) {
+    const data = parseRecord(await redis.get(`url:${code}`));
+    if (!data) {
       // Short codes are 6 characters, so an 11 character path is a youtu.be
       // link with the short domain swapped in.
       if (VIDEO_ID.test(code)) {
@@ -581,7 +597,6 @@ app.get('/:code', async (req, res, next) => {
       }
       return next();
     }
-    const data = parseRecord(record);
     const { target, youtube } = data;
     // Awaited so the click is counted before the answer is sent.
     await redis.incr(`clicks:${code}`).catch((err) => console.error(err));
@@ -614,8 +629,8 @@ app.get('/:code', async (req, res, next) => {
   }
 });
 
-app.use((req, res) => {
-  res.status(404).sendFile(path.join(__dirname, 'public', '404.html'));
+app.use((req, res, next) => {
+  sendPage(res, '404.html', 404).catch(next);
 });
 
 // Anything that failed unexpectedly: logged, and answered with phib's own error
@@ -637,8 +652,8 @@ app.use((err, req, res, next) => {
 });
 
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Short URL server running at http://localhost:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.log(`Short URL server running at http://${HOST || 'localhost'}:${PORT}`);
   });
 }
 
