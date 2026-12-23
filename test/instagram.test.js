@@ -48,7 +48,13 @@ function apiPost(overrides = {}) {
     media_type: 8,
     product_type: 'carousel_container',
     taken_at: 1764000000,
-    user: { username: 'natgeo', full_name: 'National Geographic', is_verified: true, profile_pic_url: cdn('avatar.jpg') },
+    user: {
+      username: 'natgeo',
+      full_name: 'National Geographic',
+      is_private: false,
+      is_verified: true,
+      profile_pic_url: cdn('avatar.jpg'),
+    },
     caption: { text: 'Look at this, @nat.geo. #wildlife <3' },
     like_count: 12345,
     comment_count: 67,
@@ -101,6 +107,12 @@ function graphReel(overrides = {}) {
     edge_media_to_parent_comment: { count: 2 },
     ...overrides,
   };
+}
+
+// A reel's embed page, which carries it as JSON.
+function reelEmbed(overrides) {
+  const context = JSON.stringify({ gql_data: { shortcode_media: graphReel({ __typename: 'GraphVideo', ...overrides }) } });
+  return `<script>(new ServerJS()).handle({"require":[["EmbedSimple","init",[],[${JSON.stringify({ contextJSON: context })}]],["Other","run",[],[]]]});</script>`;
 }
 
 const isOembed = (url) => url.startsWith('https://i.instagram.com/api/v1/oembed/');
@@ -218,14 +230,12 @@ test("resolveInstagram keeps only addresses on Instagram's media servers", async
 });
 
 test('resolveInstagram falls back to the embed page', async (t) => {
-  const context = JSON.stringify({ gql_data: { shortcode_media: graphReel({ __typename: 'GraphVideo' }) } });
-  const html = `<script>(new ServerJS()).handle({"require":[["EmbedSimple","init",[],[${JSON.stringify({ contextJSON: context })}]],["Other","run",[],[]]]});</script>`;
   stubFetch(t, (url) => {
     if (url.startsWith('https://i.instagram.com/')) {
       return json({ message: 'login_required', status: 'fail' }, 403);
     }
     if (url === 'https://www.instagram.com/p/C9reelCODE1/embed/captioned/') {
-      return new Response(html, { status: 200, headers: { 'content-type': 'text/html' } });
+      return new Response(reelEmbed(), { status: 200, headers: { 'content-type': 'text/html' } });
     }
     throw new Error(`Unexpected request to ${url}`);
   });
@@ -384,6 +394,43 @@ test('resolveInstagram tries each way again with the session cookie in INSTAGRAM
     calls.map((call) => call.init.headers.Cookie),
     [undefined, 'sessionid=abc; csrftoken=tok', 'sessionid=abc; csrftoken=tok']
   );
+});
+
+test('with the session cookie, resolveInstagram only shows posts of accounts that say they are public', async (t) => {
+  process.env.INSTAGRAM_COOKIE = 'sessionid=abc';
+  t.after(() => {
+    delete process.env.INSTAGRAM_COOKIE;
+  });
+  // Only answers the logged-in requests, and those with answer(url).
+  let answer;
+  stubFetch(t, (url, init) => {
+    const loggedIn = /sessionid=/.test(init.headers.Cookie);
+    return (loggedIn && answer(url)) || new Response('', { status: 403 });
+  });
+
+  const ways = {
+    'mobile API': (owner) => (url) => {
+      if (isOembed(url)) {
+        return json({ media_id: '1_2' });
+      }
+      return url.includes('/api/v1/media/1_2/info/') && json({ items: [apiPost({ user: owner })] });
+    },
+    'embed page': (owner) => (url) => url.endsWith('/embed/captioned/') && new Response(reelEmbed({ owner })),
+    GraphQL: (owner) => (url) =>
+      url.endsWith('/graphql/query') && json({ data: { xdt_shortcode_media: graphReel({ owner }) } }),
+  };
+  for (const [name, way] of Object.entries(ways)) {
+    answer = way({ username: 'natgeo', is_private: false });
+    assert.equal((await resolveInstagram({ shortcode: 'C9reelCODE1' })).instagram.author.handle, 'natgeo', name);
+    for (const owner of [{ username: 'natgeo', is_private: true }, { username: 'natgeo' }]) {
+      answer = way(owner);
+      await assert.rejects(resolveInstagram({ shortcode: 'C9reelCODE1' }), InstagramError, name);
+    }
+  }
+
+  // A single photo's embed page doesn't say whose account is private.
+  answer = (url) => url.endsWith('/embed/captioned/') && new Response(photoEmbed());
+  await assert.rejects(resolveInstagram({ shortcode: 'C7photoCODE' }));
 });
 
 test('resolveInstagram follows share links to their post', async (t) => {

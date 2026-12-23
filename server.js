@@ -27,7 +27,8 @@ const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || undefined;
 // Video is served in ranges up to this size, so a download streams in chunks of a few megabytes.
 const MEDIA_CHUNK = 4 * 1024 * 1024;
-// Longer addresses are refused rather than stored.
+// Longer addresses are refused rather than stored: deploy/nginx.conf only lets
+// redirects up to this long through.
 const MAX_URL_LENGTH = 8192;
 // Tolerates a full URL like https://phib.fyi/ in the env, which would otherwise
 // produce https://https://... short links and break the own-domain check.
@@ -44,7 +45,9 @@ const SHORT_HOST = SHORT_DOMAIN.toLowerCase().replace(/^www\./, '');
 
 const app = express();
 app.disable('x-powered-by');
-app.use(express.json());
+// phib's pages never send compressed requests, and a flaw in unpacking them let
+// a single one crash the server (GHSA-27r3-jxmh-p828).
+app.use(express.json({ inflate: false }));
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // Link previews only load pictures from full addresses, so the home and 404
@@ -56,12 +59,14 @@ async function sendPage(res, name, status = 200) {
 
 app.get('/', (req, res, next) => sendPage(res, 'index.html').catch(next));
 
-function isValidUrl(value) {
+// An http(s) address the way browsers write it out, or null. Redirecting to one
+// as typed, like "https:example.com", can end up on phib itself instead.
+function fullUrl(value) {
   try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
+    const { protocol, href } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:' ? href : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -151,19 +156,19 @@ const LOOKUPS = [
 app.post('/api/shorten', async (req, res) => {
   const body = req.body || {};
   const source = body.url;
+  let url = typeof source === 'string' ? fullUrl(source) : null;
 
-  if (typeof source !== 'string' || source.length > MAX_URL_LENGTH || !isValidUrl(source)) {
+  if (!url || url.length > MAX_URL_LENGTH) {
     return jsonError(res, 400, 'Please provide a valid http/https URL.');
   }
 
-  if (isOwnDomain(source)) {
+  if (isOwnDomain(url)) {
     return jsonError(res, 400, 'That URL is already a short link from this site.');
   }
 
   // Twitter/X posts, YouTube videos and Instagram posts shown in phib are
   // looked up first.
   const wanted = LOOKUPS.find(([flag, parse]) => body[flag] === true && parse(source));
-  let url = source;
   const details = {};
   if (wanted) {
     const [, parse, resolve, key] = wanted;
@@ -389,10 +394,10 @@ function isProxiedMedia(value) {
 
 // Fetches a media file, following redirects only while they stay on those
 // media servers, so the proxy can't be pointed anywhere else.
-async function fetchMedia(url, headers, signal) {
+async function fetchMedia(url, options) {
   let current = url;
   for (let hops = 0; hops <= 3; hops++) {
-    const res = await fetch(current, { headers, signal, redirect: 'manual' });
+    const res = await fetch(current, { ...options, redirect: 'manual' });
     const location = res.status >= 300 && res.status < 400 && res.headers.get('location');
     if (!location) {
       return res;
@@ -421,8 +426,8 @@ function mediaRange(header) {
 // Twitter's and Instagram's pictures and videos, which load through phib
 // because content blockers block twimg.com and Instagram's servers refuse to
 // show their files on other sites (see mediaUrl in public/post.js). Only
-// images and videos are passed on, so nothing else (an HTML error page, a
-// script) is ever served from phib's own address.
+// images and videos are passed on, and no SVGs, which can hold scripts, so
+// nothing that runs is ever served from phib's own address.
 app.get('/media', async (req, res) => {
   const { url } = req.query;
   if (!isProxiedMedia(url)) {
@@ -442,7 +447,8 @@ app.get('/media', async (req, res) => {
   const timer = setTimeout(() => controller.abort(), 10000);
   let upstream;
   try {
-    upstream = await fetchMedia(url, headers, controller.signal);
+    // With the request's own method, so a HEAD doesn't download the file.
+    upstream = await fetchMedia(url, { method: req.method, headers, signal: controller.signal });
   } catch (err) {
     console.error(err);
     return res.status(502).set('Cache-Control', 'no-store').end();
@@ -453,7 +459,7 @@ app.get('/media', async (req, res) => {
   // Failures aren't cached, so a passing hiccup of Twitter's or Instagram's
   // isn't served again from a cache.
   const type = upstream.headers.get('content-type') || '';
-  if (!upstream.ok || !/^(?:image|video)\//i.test(type)) {
+  if (!upstream.ok || !/^(?:image\/(?!svg)|video\/)/i.test(type)) {
     await upstream.body?.cancel().catch(() => {});
     res.set('Cache-Control', 'no-store');
     if (upstream.status === 416 && upstream.headers.get('content-range')) {
@@ -598,8 +604,11 @@ app.get('/:code', async (req, res, next) => {
       return next();
     }
     const { target, youtube } = data;
-    // Awaited so the click is counted before the answer is sent.
-    await redis.incr(`clicks:${code}`).catch((err) => console.error(err));
+    // Awaited so the click is counted before the answer is sent. HEAD requests
+    // come from link checkers, not readers.
+    if (req.method !== 'HEAD') {
+      await redis.incr(`clicks:${code}`).catch((err) => console.error(err));
+    }
     if (data.tweet) {
       if (data.tweet.v !== TWEET_VERSION) {
         await refreshSaved(code, data, 'tweet', () => {

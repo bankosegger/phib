@@ -87,7 +87,28 @@ test('richText leaves out what x.com hides', () => {
   assert.deepEqual(richText('@jack hello', [], { reply: true }), { text: 'hello', links: undefined });
   // The link to the quoted post, which shows as a box instead.
   assert.deepEqual(richText('so true https://x.com/jack/status/20', [], { quoteId: '20' }), { text: 'so true', links: undefined });
+  assert.deepEqual(richText('見てhttps://x.com/jack/status/20?s=20 ', [], { quoteId: '20' }), { text: '見て', links: undefined });
+  // Only at the end, though, and only that post's.
+  assert.equal(richText('https://x.com/jack/status/20 so true', [], { quoteId: '20' }).text, 'x.com/jack/status/20 so true');
+  assert.equal(richText('see https://x.com/jack/status/201', [], { quoteId: '20' }).text, 'see x.com/jack/status/201');
   assert.deepEqual(richText(undefined, undefined), { text: '', links: undefined });
+});
+
+// Reading a post blocks every other request, so one made up to be slow to read
+// would hold phib up. Each of these once took seconds.
+test('richText reads any post quickly', () => {
+  const longLinks = Array.from({ length: 1000 }, (_, i) => `https://example.com/${'a'.repeat(4000)}${i}`);
+  const posts = {
+    'a link and brackets': [`http://a/${')'.repeat(25000)}`, []],
+    "links like the quoted post's": [`${'http://a/status/20/'.repeat(650)} x`, [], { quoteId: '20' }],
+    'many long links': [longLinks.join(' '), longLinks.map((link) => ({ type: 'url', replacement: link, display: 'example.com/a' }))],
+  };
+  for (const [name, args] of Object.entries(posts)) {
+    const start = performance.now();
+    richText(...args);
+    const took = performance.now() - start;
+    assert.ok(took < 1000, `${name}: ${Math.round(took)} ms`);
+  }
 });
 
 test('resolveTweet keeps what x.com shows of a post', async (t) => {

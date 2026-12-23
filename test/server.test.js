@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
+const { gzipSync } = require('node:zlib');
 
 process.env.SHORT_DOMAIN = 'phib.test';
 process.env.ADMIN_TOKEN = 'test-admin-token';
@@ -128,6 +129,14 @@ test('shortens a link and redirects to it, counting the click', async () => {
   });
 });
 
+test('a link checker asking only for the headers is not a click', async () => {
+  const { code } = await (await shorten({ url: 'https://example.com/checked' })).json();
+  const res = await fetch(`${base}/${code}`, { method: 'HEAD', redirect: 'manual' });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), 'https://example.com/checked');
+  assert.equal(store.get(`clicks:${code}`), undefined);
+});
+
 // Links saved before lib/redis.js wrote JSON were stored as "[object Object]".
 test('a record that cannot be read is not found, and the admin can see and delete it', async () => {
   store.set('url:broken', '[object Object]');
@@ -220,11 +229,27 @@ test('refuses what is not a single http(s) address, or already a short link', as
     { href: 'https://example.com' },
     'ftp://example.com/file',
     `https://example.com/${'a'.repeat(8200)}`,
+    // Too long once encoded, as it would be redirected to.
+    `https://example.com/${'ä'.repeat(2000)}`,
     'https://phib.test/abc123',
     'https://www.phib.test/abc123',
   ]) {
     const res = await shorten({ url });
     assert.equal(res.status, 400, JSON.stringify(url).slice(0, 60));
+  }
+});
+
+test('a link typed oddly still leads where a browser would take it', async () => {
+  for (const [url, expected] of [
+    [' https://example.com/page\n', 'https://example.com/page'],
+    ['https:example.com/page', 'https://example.com/page'],
+    ['https://münchen.example/ä', 'https://xn--mnchen-3ya.example/%C3%A4'],
+  ]) {
+    const { code, target, source } = await (await shorten({ url })).json();
+    assert.equal(target, expected);
+    assert.equal(source, url);
+    const open = await fetch(`${base}/${code}`, { redirect: 'manual' });
+    assert.equal(open.headers.get('location'), expected);
   }
 });
 
@@ -235,6 +260,16 @@ test('answers a body that is not JSON with a JSON error', async () => {
     body: '{oops',
   });
   assert.equal(res.status, 400);
+  assert.ok((await res.json()).error);
+});
+
+test('refuses a compressed body', async () => {
+  const res = await fetch(`${base}/api/shorten`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+    body: gzipSync(JSON.stringify({ url: 'https://example.com' })),
+  });
+  assert.equal(res.status, 415);
   assert.ok((await res.json()).error);
 });
 
@@ -282,6 +317,20 @@ test('the media proxy passes pictures on, cached, and asks for videos in chunks'
   assert.equal(asked.Range, `bytes=0-${4 * 1024 * 1024 - 1}`);
 });
 
+test('the media proxy does not download a file when asked only for its headers', async () => {
+  const methods = [];
+  upstream = (url, init) => {
+    methods.push(init.method);
+    return url.includes('/old/')
+      ? new Response(null, { status: 302, headers: { location: 'https://video.twimg.com/clip.mp4' } })
+      : new Response(null, { status: 200, headers: { 'content-type': 'video/mp4', 'content-length': '20000000' } });
+  };
+  const res = await fetch(mediaUrl('https://video.twimg.com/old/clip.mp4'), { method: 'HEAD' });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-length'), '20000000');
+  assert.deepEqual(methods, ['HEAD', 'HEAD']);
+});
+
 test('the media proxy never caches failures or serves anything but media', async () => {
   upstream = () => new Response('gone', { status: 404 });
   let res = await fetch(mediaUrl('https://pbs.twimg.com/media/missing.jpg'));
@@ -289,11 +338,14 @@ test('the media proxy never caches failures or serves anything but media', async
   assert.equal(res.headers.get('cache-control'), 'no-store');
   assert.equal(await res.text(), '');
 
-  upstream = () => new Response('<script>alert(1)</script>', { status: 200, headers: { 'content-type': 'text/html' } });
-  res = await fetch(mediaUrl('https://pbs.twimg.com/media/page.jpg'));
-  assert.equal(res.status, 502);
-  assert.equal(res.headers.get('cache-control'), 'no-store');
-  assert.equal(await res.text(), '');
+  // SVGs are pictures too, but can hold scripts.
+  for (const type of ['text/html', 'image/svg+xml', 'Image/SVG+XML; charset=utf-8']) {
+    upstream = () => new Response('<script>alert(1)</script>', { status: 200, headers: { 'content-type': type } });
+    res = await fetch(mediaUrl('https://pbs.twimg.com/media/page.jpg'));
+    assert.equal(res.status, 502, type);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.equal(await res.text(), '');
+  }
 });
 
 test('the media proxy follows redirects only within twimg.com', async () => {

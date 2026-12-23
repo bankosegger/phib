@@ -22,14 +22,14 @@ Nothing in phib is tied to a hosting platform; it runs as one Node process backe
 5. Run the app under systemd with [deploy/phib.service](deploy/phib.service): copy it to `/etc/systemd/system/`, set `WorkingDirectory` and `User`, then `systemctl enable --now phib`
 6. Put nginx in front for TLS with [deploy/nginx.conf](deploy/nginx.conf): issue a certificate with certbot for the short domain, copy the config to `/etc/nginx/sites-available/phib`, symlink it into `sites-enabled`, then `nginx -t && systemctl reload nginx`
 
-`PORT` defaults to 3000, which is where nginx proxies to, and `HOST` to every interface; the systemd unit sets `HOST=127.0.0.1`, so the app is only reached through nginx. `/media` is proxied with buffering off so video range requests stream through. Updates deploy with `git pull && npm ci && systemctl restart phib`.
+`PORT` defaults to 3000, which is where nginx proxies to, and `HOST` to every interface; the systemd unit sets `HOST=127.0.0.1`, so the app is only reached through nginx. `/media` is proxied with buffering off so video range requests stream through. nginx also limits how fast one address can shorten links (20 at once, then 10 a minute), look posts up and load media, and answers `429` past that. Updates deploy with `git pull && npm ci && systemctl restart phib`.
 
 `INSTAGRAM_COOKIE` is optional; see [Instagram](#instagram).
 
 ## API
 
 - `GET /api` lists the endpoints below as JSON
-- `POST /api/shorten` with `{ "url": "https://..." }` (up to 8192 characters) returns `{ code, shortUrl, target }`; a `502` means FxTwitter, YouTube or Instagram didn't answer, and is worth retrying
+- `POST /api/shorten` with `{ "url": "https://..." }` (up to 8192 characters, once encoded) returns `{ code, shortUrl, target }`; a `502` means FxTwitter, YouTube or Instagram didn't answer, and is worth retrying
 - With `"twitterVideo": true`, Twitter/X status links are looked up via the [FxTwitter API](https://github.com/FxEmbed/FxEmbed): posts with a video or GIF are shortened to the direct `video.twimg.com` file, other posts to the post itself; the response also includes `source` and a `tweet` object. A trailing `/video/N` picks the Nth video, and `/photo/N` the Nth photo: the link is then shortened to its direct image file and only that photo is shown. The `tweet` object has:
   - `author`: name, handle, avatar and profile link; `verified` (`blue`, `gold` or `grey`, the color of their checkmark, or `null`); `affiliate` (the badge of the organization they belong to); `shape` (`square` for the square avatars of businesses); `protected`; and `profile` (bio, location, website, banner, join date and follower, following and post counts)
   - `text` as x.com shows it (short display forms of links, without the @mentions a reply starts with or the link to a quoted post) and `links`, the ranges of it that link to web pages, @mentions, #hashtags and $cashtags; `lang`; `long` for long posts
@@ -72,7 +72,7 @@ Instagram has no public API for posts, so phib looks them up the way [cobalt](ht
 2. The page Instagram's embeds load (`/p/<shortcode>/embed/captioned/`), which carries videos and carousels as JSON but shows single photos only in its HTML, without their date, location or the author's name
 3. The GraphQL query instagram.com's web app loads posts with, sent with the tokens the post's page hands out to logged-out visitors
 
-All of these work without logging in, but Instagram turns some servers away, and only shows some posts (like age-restricted ones) to logged-in visitors. Setting `INSTAGRAM_COOKIE` to the `Cookie` header of a logged-in instagram.com session makes phib try each again with it. Use an account you don't mind Instagram rate limiting or locking. When nothing works, the error in the logs says what each way got. Stories aren't supported.
+All of these work without logging in, but Instagram turns some servers away, and only shows some posts (like age-restricted ones) to logged-in visitors. Setting `INSTAGRAM_COOKIE` to the `Cookie` header of a logged-in instagram.com session makes phib try each again with it; posts of private accounts still aren't shown, even ones that account follows. Use an account that follows no one and that you don't mind Instagram rate limiting or locking. When nothing works, the error in the logs says what each way got. Stories aren't supported.
 
 Instagram's media servers don't let other sites show their files, so the page loads them through `/media`, which also serves Twitter's. Their addresses are signed and expire after a few days, so short links point to the post itself, and a link whose media is about to expire is looked up again when it's opened (if Instagram doesn't answer, it shows as saved and tries again next time). The download buttons fetch each file through `/media` a few megabytes at a time, so large videos stream in chunks, and fall back to opening the file on Instagram's servers.
 
