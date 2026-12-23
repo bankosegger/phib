@@ -263,6 +263,27 @@ test('answers a body that is not JSON with a JSON error', async () => {
   assert.ok((await res.json()).error);
 });
 
+test('of other sites, only the homepage can shorten links from the browser', async () => {
+  const preflight = (origin) => fetch(`${base}/api/shorten`, { method: 'OPTIONS', headers: { Origin: origin } });
+  const allowed = await preflight('https://bankosegger.me');
+  assert.equal(allowed.status, 204);
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://bankosegger.me');
+  assert.equal(allowed.headers.get('access-control-allow-headers'), 'Content-Type');
+  assert.equal((await preflight('https://example.com')).headers.get('access-control-allow-origin'), null);
+
+  // Without the header on errors, the shell couldn't say what went wrong.
+  const malformed = await fetch(`${base}/api/shorten`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: 'https://bankosegger.me' },
+    body: '{',
+  });
+  assert.equal(malformed.status, 400);
+  assert.equal(malformed.headers.get('access-control-allow-origin'), 'https://bankosegger.me');
+
+  const elsewhere = await fetch(`${base}/api/stats`, { headers: { Origin: 'https://bankosegger.me' } });
+  assert.equal(elsewhere.headers.get('access-control-allow-origin'), null);
+});
+
 test('refuses a compressed body', async () => {
   const res = await fetch(`${base}/api/shorten`, {
     method: 'POST',

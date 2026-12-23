@@ -45,6 +45,29 @@ const SHORT_HOST = SHORT_DOMAIN.toLowerCase().replace(/^www\./, '');
 
 const app = express();
 app.disable('x-powered-by');
+
+// Sites that may shorten links from their visitors' browsers: the shell on the
+// homepage, and its dev server. Ahead of the JSON parser, so that its errors
+// can be read there too.
+const SHELL_ORIGINS = ['https://bankosegger.me', 'http://localhost:4321'];
+
+app.all('/api/shorten', (req, res, next) => {
+  const origin = req.get('Origin');
+  res.vary('Origin');
+  if (!SHELL_ORIGINS.includes(origin)) {
+    return next();
+  }
+  res.set({
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+  });
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
+  next();
+});
+
 // phib's pages never send compressed requests, and a flaw in unpacking them let
 // a single one crash the server (GHSA-27r3-jxmh-p828).
 app.use(express.json({ inflate: false }));
