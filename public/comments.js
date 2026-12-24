@@ -17,25 +17,14 @@ function formatTimeAgo(iso) {
   return new Date(time).toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
 
-// A count under a reply, with the post's icon for it (see ICONS in post.js).
-function commentStat(kind, count) {
-  const stat = document.createElement('span');
-  stat.className = 'comment-stat';
-  stat.title = `${count} ${kind}`;
-  stat.innerHTML = PhibPost.icon(kind);
-  // x.com leaves out zero counts.
-  if (count) stat.append(PhibPost.formatCount(count));
-  return stat;
-}
-
 // The reply on x.com. Replies come from FxTwitter, so only web addresses are
 // linked, never javascript: and the like.
 function replyUrl(node) {
   return PhibPost.safeHref(node.url) || `https://x.com/${encodeURIComponent(node.author.handle)}/status/${node.id}`;
 }
 
-function pluralReplies(n) {
-  return `${PhibPost.formatCount(n)} ${n === 1 ? 'reply' : 'replies'}`;
+function countReplies(n, more = '') {
+  return `${PhibPost.formatCount(n)} ${more}${PhibPost.plural(n, 'reply', 'replies')}`;
 }
 
 // Nests replies under the reply they answer. Replies to rootId, and replies to
@@ -59,11 +48,11 @@ async function fetchReplies(tweetId, cursor) {
   return { replies: page.replies || [], cursor: page.cursor || null };
 }
 
-// One reply and its thread. The line under the avatar and the "Hide replies"
-// button fold the thread; opening a thread whose replies weren't in the first
-// load fetches them. `seen` holds the ids already on the page, and `threads`
-// maps the id of each reply shown to a function adding a reply to its thread,
-// for replies that turn up in later pages.
+// One reply and its thread. The line under the avatar folds the thread, and
+// the button after it opens it again or fetches replies that weren't in the
+// first load. `seen` holds the ids already on the page, and `threads` maps the
+// id of each reply shown to a function adding a reply to its thread, for
+// replies that turn up in later pages.
 function renderThread(node, seen, threads) {
   const li = document.createElement('li');
   li.className = 'comment';
@@ -78,33 +67,17 @@ function renderThread(node, seen, threads) {
   const line = document.createElement('button');
   line.type = 'button';
   line.className = 'comment-line';
-  line.setAttribute('aria-label', 'Hide replies');
+  line.title = 'Hide replies';
   gutter.append(avatar, line);
 
   const main = document.createElement('div');
   main.className = 'comment-main';
 
-  const head = document.createElement('div');
-  head.className = 'comment-head';
-  const name = document.createElement('a');
-  name.className = 'comment-name';
-  name.href = replyUrl(node);
-  name.target = '_blank';
-  name.rel = 'noopener';
-  name.textContent = node.author.name;
-  const handle = document.createElement('span');
-  handle.className = 'comment-handle';
-  handle.textContent = `@${node.author.handle}`;
-  head.append(name);
-  head.insertAdjacentHTML('beforeend', PhibPost.renderBadges(node.author));
-  head.append(handle);
-  const ago = formatTimeAgo(node.createdAt);
-  if (ago) {
-    const time = document.createElement('span');
-    time.className = 'comment-time';
-    time.textContent = `· ${ago}`;
-    head.append(time);
-  }
+  const likes = node.likes > 0 && `${PhibPost.formatCount(node.likes)} ${PhibPost.plural(node.likes, 'like')}`;
+  main.innerHTML = PhibPost.renderNameLine(node.author, {
+    href: replyUrl(node),
+    date: [likes, formatTimeAgo(node.createdAt)].filter(Boolean).join(' · '),
+  });
 
   const text = document.createElement('p');
   text.className = 'comment-text';
@@ -115,68 +88,46 @@ function renderThread(node, seen, threads) {
   attachments.className = 'comment-attachments';
   attachments.innerHTML = PhibPost.renderAttachments(node);
 
-  const actions = document.createElement('div');
-  actions.className = 'comment-actions';
-  actions.append(commentStat('replies', node.replyCount || 0));
-  actions.append(commentStat('reposts', node.reposts || 0));
-  actions.append(commentStat('likes', node.likes || 0));
-  if (node.views != null) actions.append(commentStat('views', node.views));
-  if (node.bookmarks != null) actions.append(commentStat('bookmarks', node.bookmarks));
-  const toggle = document.createElement('button');
-  toggle.type = 'button';
-  toggle.className = 'comment-toggle';
-  actions.append(toggle);
-
   const children = document.createElement('ul');
   children.className = 'comment-children';
   for (const child of node.children) {
     children.append(renderThread(child, seen, threads));
   }
 
-  main.append(head, text);
+  const show = document.createElement('button');
+  show.type = 'button';
+  show.className = 'text-btn';
+
+  // Stands in for the button once fetching has brought all it can.
+  const rest = document.createElement('a');
+  rest.className = 'text-btn';
+  rest.href = replyUrl(node);
+  rest.target = '_blank';
+  rest.rel = 'noopener';
+
+  main.append(text);
   if (attachments.innerHTML) {
     main.append(attachments);
     // Holds GIFs still for readers who prefer less motion.
     PhibPost.enhance(attachments);
   }
-  main.append(actions, children);
+  main.append(children, show, rest);
   li.append(gutter, main);
-
-  // Replies left out of the loads so far: a button fetches them, and once
-  // fetched, any still missing are only on X.
-  const more = document.createElement('div');
-  more.className = 'comment-more';
-  main.append(more);
 
   let fetched = false;
   let collapsed = false;
-  const total = () => Math.max(node.replyCount || 0, node.children.length);
 
   function update() {
-    const open = !collapsed && node.children.length > 0;
-    const left = total() - node.children.length;
+    const shown = node.children.length;
+    const total = Math.max(node.replyCount || 0, shown);
+    const left = total - shown;
+    const open = shown > 0 && !collapsed;
     children.hidden = !open;
     line.hidden = !open;
-    toggle.hidden = node.children.length === 0 && (fetched || left === 0);
-    toggle.setAttribute('aria-expanded', open);
-    toggle.textContent = open ? 'Hide replies' : `Show ${pluralReplies(total())}`;
-
-    more.replaceChildren();
-    more.hidden = left === 0 || collapsed || (node.children.length === 0 && !fetched);
-    if (fetched) {
-      const link = document.createElement('a');
-      link.href = replyUrl(node);
-      link.target = '_blank';
-      link.rel = 'noopener';
-      link.textContent = node.children.length ? `${pluralReplies(left)} more on X` : `View ${pluralReplies(left)} on X`;
-      more.append(link);
-    } else {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = `Show ${pluralReplies(left)} more`;
-      button.addEventListener('click', load);
-      more.append(button);
-    }
+    show.hidden = !collapsed && (fetched || left === 0);
+    show.textContent = `Show ${open ? countReplies(left, 'more ') : countReplies(total)}`;
+    rest.hidden = collapsed || !fetched || left === 0;
+    rest.textContent = `See ${countReplies(left, shown ? 'more ' : '')} on X`;
   }
 
   function add(child) {
@@ -187,8 +138,8 @@ function renderThread(node, seen, threads) {
   threads.set(node.id, add);
 
   async function load() {
-    toggle.disabled = true;
-    toggle.textContent = 'Loading…';
+    show.disabled = true;
+    show.textContent = 'Loading…';
     try {
       const { replies } = await fetchReplies(node.id);
       const fresh = replies.filter((reply) => !seen.has(reply.id));
@@ -201,22 +152,25 @@ function renderThread(node, seen, threads) {
       // The link to the thread on X stands in for the replies.
     }
     fetched = true;
-    collapsed = false;
-    toggle.disabled = false;
+    show.disabled = false;
     update();
   }
 
-  toggle.addEventListener('click', () => {
-    if (node.children.length === 0) {
-      load();
-      return;
+  // The line and the button replace each other, so the focus moves along for
+  // readers using the keyboard.
+  show.addEventListener('click', async () => {
+    if (collapsed) {
+      collapsed = false;
+      update();
+    } else {
+      await load();
     }
-    collapsed = !collapsed;
-    update();
+    (line.hidden ? rest : line).focus({ preventScroll: true });
   });
   line.addEventListener('click', () => {
     collapsed = true;
     update();
+    show.focus({ preventScroll: true });
     if (li.getBoundingClientRect().top < 0) li.scrollIntoView({ block: 'start' });
   });
 
@@ -226,8 +180,7 @@ function renderThread(node, seen, threads) {
 
 async function loadComments(section, tweetId, tweetUrl) {
   section.hidden = false;
-  section.innerHTML =
-    '<h2 class="comments-title">Replies</h2><p class="comments-status" role="status">Loading replies…</p>';
+  section.innerHTML = '<h2>Replies</h2><p class="comments-status" role="status">Loading replies…</p>';
   const status = section.querySelector('.comments-status');
 
   let page;
@@ -254,9 +207,19 @@ async function loadComments(section, tweetId, tweetUrl) {
   let { cursor } = page;
   const next = document.createElement('button');
   next.type = 'button';
-  next.className = 'comments-next';
+  next.className = 'text-btn';
   next.textContent = 'Show more replies';
+
+  // Once phib has no more to show, the rest are on X.
+  const more = document.createElement('a');
+  more.className = 'text-btn';
+  more.href = PhibPost.safeHref(tweetUrl) || `https://x.com/i/status/${encodeURIComponent(tweetId)}`;
+  more.target = '_blank';
+  more.rel = 'noopener';
+  more.textContent = 'See all replies on X';
+
   next.hidden = !cursor;
+  more.hidden = Boolean(cursor);
   next.addEventListener('click', async () => {
     next.disabled = true;
     next.textContent = 'Loading…';
@@ -278,14 +241,8 @@ async function loadComments(section, tweetId, tweetUrl) {
     next.disabled = false;
     next.textContent = 'Show more replies';
     next.hidden = !cursor;
+    more.hidden = Boolean(cursor);
   });
-
-  const more = document.createElement('a');
-  more.className = 'comments-more';
-  more.href = PhibPost.safeHref(tweetUrl) || `https://x.com/i/status/${encodeURIComponent(tweetId)}`;
-  more.target = '_blank';
-  more.rel = 'noopener';
-  more.textContent = 'See all replies on X';
 
   status.replaceWith(list, next, more);
 }

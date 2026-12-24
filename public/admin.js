@@ -4,6 +4,7 @@ const loginForm = $('login-form');
 const tokenInput = $('token-input');
 const errorEl = $('error');
 const dashboardEl = $('dashboard');
+const logoutBtn = $('logout-btn');
 const filterInput = $('filter-input');
 const linksBody = $('links-body');
 const emptyEl = $('empty');
@@ -41,6 +42,7 @@ async function load() {
     ({ links } = await api('/api/admin/links'));
     loginForm.hidden = true;
     dashboardEl.hidden = false;
+    logoutBtn.hidden = false;
     render();
   } catch (err) {
     showError(err.message);
@@ -52,6 +54,7 @@ function signOut() {
   links = [];
   loginForm.hidden = false;
   dashboardEl.hidden = true;
+  logoutBtn.hidden = true;
 }
 
 function compare(a, b) {
@@ -120,7 +123,6 @@ function render() {
     const actionCell = document.createElement('td');
     const del = document.createElement('button');
     del.type = 'button';
-    del.className = 'delete-btn';
     del.textContent = 'delete';
     del.addEventListener('click', () => remove(link, del));
     actionCell.appendChild(del);
@@ -155,7 +157,7 @@ loginForm.addEventListener('submit', (e) => {
 });
 
 $('refresh-btn').addEventListener('click', load);
-$('logout-btn').addEventListener('click', signOut);
+logoutBtn.addEventListener('click', signOut);
 filterInput.addEventListener('input', render);
 
 for (const btn of document.querySelectorAll('.sort-btn')) {

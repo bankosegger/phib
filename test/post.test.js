@@ -59,9 +59,19 @@ test('renderPost shows the author with their badges, the text and the counts', (
   assert.match(html, /<img class="org-badge" src="\/media\?url=https%3A%2F%2Fpbs\.twimg\.com%2Fsemantic_core_img/);
   assert.doesNotMatch(html, /affiliate/);
   assert.match(html, /Hello &lt;world&gt; &amp; <a href="https:\/\/x\.com\/jack"/);
-  assert.match(html, /<span>1\.2K<\/span>/);
-  assert.match(html, /<span>2\.5M<\/span>/);
+  assert.match(html, /<span class="tweet-date">Nov 22, 2026<\/span>/);
+  assert.match(html, /<span class="tweet-handle">@durov<\/span>/);
+  assert.match(html, />1\.2K replies<\/span>/);
+  assert.match(html, />5 reposts<\/span>/);
+  assert.match(html, />2\.5M views<\/span>/);
   assert.doesNotMatch(html, /undefined|NaN|Invalid Date/);
+});
+
+test('renderPost leaves out counts of zero, and says one like, not one likes', () => {
+  const stats = { replies: 0, retweets: 0, likes: 1, views: undefined };
+  const html = PhibPost.renderPost({ ...tweet, stats }, { target: tweet.url, locale: 'en' });
+  assert.match(html, /<p class="tweet-stats"><span title="1 like">1 like<\/span><\/p>/);
+  assert.doesNotMatch(PhibPost.renderPost({ ...tweet, stats: undefined }, { target: tweet.url }), /tweet-stats/);
 });
 
 test('renderPost leaves out a date it does not have', () => {
@@ -100,8 +110,9 @@ test('posts with more media than a grid holds show them all in a carousel', () =
   const media = Array.from({ length: 20 }, (_, i) => photo(i + 1));
   media[7] = { ...photo(8, 1080, 1920), alt: 'A tall one' };
   const html = PhibPost.renderPost({ ...tweet, media }, { target: tweet.url, locale: 'en' });
-  // As tall as the tallest photo, so none of them shrinks to fit another.
-  assert.match(html, /<div class="carousel" style="--carousel-ratio: 0\.5625">/);
+  // As tall as the tallest photo, so none of them shrinks to fit another, and
+  // no wider than the widest.
+  assert.match(html, /<div class="carousel" style="--carousel-ratio: 0\.5625; --carousel-widest: 0\.8">/);
   assert.match(html, /role="group" aria-roledescription="carousel" aria-label="20 photos"/);
   assert.equal(count(html, 'class="carousel-slide"'), 20);
   assert.match(html, /aria-label="20 of 20"/);
@@ -146,7 +157,7 @@ test('a carousel opens at the video its link picked, and the other slides wait t
   };
   const media = [photo(1), photo(2), video, photo(3), gif, photo(4)];
   const html = PhibPost.renderPost({ ...tweet, media, picked: 2 }, { target: clip, locale: 'en' });
-  assert.match(html, /<div class="carousel" style="--carousel-ratio: 0\.8" data-start="2">/);
+  assert.match(html, /<div class="carousel" style="--carousel-ratio: 0\.8; --carousel-widest: 1\.7778" data-start="2">/);
   assert.match(html, /aria-label="6 photos and videos"/);
   // The picked video plays in the carousel and answers the quality menu.
   assert.match(html, /<video class="tweet-video" src="[^"]*1280x720[^"]*" poster="[^"]*" controls playsinline preload="metadata" data-main>/);
@@ -203,9 +214,11 @@ test('Instagram posts show their author, caption and counts, with media through 
   // through phib.
   assert.match(html, /<img class="tweet-avatar" src="\/media\?url=https%3A%2F%2Fscontent\.cdninstagram\.com%2Fv%2Favatar\.jpg/);
   assert.match(html, /Snow &lt;fox&gt; &amp; <a href="https:\/\/www\.instagram\.com\/nat\.geo\/"[^>]*>@nat\.geo<\/a>/);
-  assert.match(html, /Yellowstone · <a href="https:\/\/www\.instagram\.com\/p\/C8abcDEFgh1\/"[^>]*>View on Instagram<\/a>/);
-  assert.match(html, /<span>12K<\/span>/);
-  assert.match(html, /<span>67<\/span>/);
+  assert.match(html, /<span class="tweet-date">Nov 20, 2026<\/span>/);
+  assert.match(html, /@natgeo · Yellowstone<\/span>/);
+  assert.match(html, /<a href="https:\/\/www\.instagram\.com\/p\/C8abcDEFgh1\/"[^>]*>View on Instagram<\/a>/);
+  assert.match(html, />12K likes<\/span>/);
+  assert.match(html, />67 comments<\/span>/);
   assert.doesNotMatch(html, /undefined|NaN|Invalid Date/);
 });
 
@@ -227,7 +240,7 @@ test('a lone Instagram video fills its own frame', () => {
   const post = { ...igPost, text: '', media: [igPost.media[1]] };
   const html = PhibInstagram.renderPost(post, { locale: 'en' });
   assert.doesNotMatch(html, /carousel|tweet-text/);
-  assert.match(html, /<div class="tweet-media ig-media" style="--ratio: 0\.5625">/);
+  assert.match(html, /<div class="tweet-media" style="--ratio: 0\.5625">/);
   assert.match(html, /preload="metadata"/);
   assert.match(html, /download="instagram_C8abcDEFgh1\.mp4" aria-label="Download video"/);
   assert.equal(PhibInstagram.thumbnail(post), igPost.media[1].thumbnail);

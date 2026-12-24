@@ -4,6 +4,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="referrer" content="no-referrer" />
 
@@ -13,9 +16,12 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 
-<body>
-  <main class="card admin">
-    <h1>Phib admin</h1>
+<body class="admin">
+  <main>
+    <header class="header">
+      <h1>Phib admin</h1>
+      <button type="button" id="logout-btn" hidden>Sign out</button>
+    </header>
     <p class="subtitle">All short links and their clicks.</p>
 
     <form id="login-form">
@@ -28,16 +34,15 @@
     <p id="error" class="error" hidden></p>
 
     <section id="dashboard" hidden>
-      <div class="admin-stats">
-        <div class="admin-stat"><span id="stat-links">0</span>links</div>
-        <div class="admin-stat"><span id="stat-clicks">0</span>clicks</div>
-        <div class="admin-stat"><span id="stat-unclicked">0</span>never clicked</div>
-      </div>
+      <p class="admin-stats">
+        <span><span id="stat-links">0</span> links</span>
+        <span><span id="stat-clicks">0</span> clicks</span>
+        <span><span id="stat-unclicked">0</span> never clicked</span>
+      </p>
 
       <div class="row admin-tools">
         <input type="search" id="filter-input" placeholder="Filter by code or target" aria-label="Filter links" />
         <button type="button" id="refresh-btn">Refresh</button>
-        <button type="button" id="logout-btn">Sign out</button>
       </div>
 
       <div class="admin-table-wrap">

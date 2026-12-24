@@ -4,6 +4,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
 
   <!-- video.twimg.com rejects requests with a Referer from another site -->
   <meta name="referrer" content="no-referrer" />
@@ -26,8 +29,11 @@
 </head>
 
 <body>
-  <main class="card">
-    <h1 class="logo" aria-label="Phib"><span aria-hidden="true">P<span class="logo-extra"><span>h</span><span>h</span><span>h</span><span>h</span><span>h</span><span>h</span><span>h</span><span>h</span></span>hib<span class="logo-dot">.</span></span></h1>
+  <main>
+    <header class="header">
+      <h1 class="logo" aria-label="Phib"><span aria-hidden="true">P<span class="logo-extra"><span>h</span><span>h</span><span>h</span><span>h</span><span>h</span><span>h</span><span>h</span><span>h</span></span>hib<span class="logo-dot">.</span></span></h1>
+      <button id="history-toggle" type="button" aria-expanded="false" aria-controls="history-panel" hidden>History</button>
+    </header>
     <p class="subtitle">Paste a long URL, get a short one.</p>
 
     <form id="shorten-form">
@@ -37,9 +43,9 @@
       </div>
       <!-- Shown when the pasted link is a Twitter/X post, YouTube video or Instagram post -->
       <div id="choice" class="choice" hidden>
-        <span id="choice-label" class="choice-label"></span>
-        <button type="button" id="choice-short" class="choice-btn">Short link</button>
-        <button type="button" id="choice-view" class="choice-btn choice-btn-primary"></button>
+        <span id="choice-label"></span>
+        <button type="button" id="choice-short">Short link</button>
+        <button type="button" id="choice-view"></button>
       </div>
     </form>
 
@@ -47,28 +53,25 @@
 
     <div id="result" class="result" hidden>
       <a id="short-link" target="_blank" rel="noopener"></a>
-      <button id="copy-btn" type="button" class="copy-btn" aria-label="Copy short link">
-        <span class="tooltip">Copied!</span>
-        <svg class="icon icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="9" width="13" height="13" rx="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </svg>
-        <svg class="icon icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="20 6 9 17 4 12" />
-        </svg>
-      </button>
+      <button id="copy-btn" type="button">copy</button>
     </div>
 
     <!-- Filled by public/script.js from /api/stats -->
     <p id="link-count" class="link-count" hidden></p>
 
+    <section id="history-panel" class="history-panel" aria-labelledby="history-title" hidden>
+      <div class="history-head">
+        <h2 id="history-title">History</h2>
+        <button id="clear-btn" type="button" class="text-btn">Clear</button>
+      </div>
+      <ul id="history" class="history"></ul>
+    </section>
+
     <div id="tweet-layout" class="tweet-layout" hidden>
       <!-- Filled by public/post.js, as lib/watch.js fills the page a short link opens -->
       <article id="tweet-post" class="tweet"></article>
 
-      <section id="comments" class="comments" hidden></section>
+      <section id="comments" class="comments" aria-label="Replies" hidden></section>
     </div>
 
     <div id="instagram-layout" class="tweet-layout" hidden>
@@ -79,38 +82,22 @@
     <div id="youtube-layout" class="tweet-layout" hidden>
       <div class="tweet">
         <div class="tweet-media">
-          <img id="youtube-backdrop" class="tweet-media-backdrop" alt="" />
           <iframe id="youtube-player" class="tweet-video youtube-player"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         </div>
-        <p id="youtube-title" class="tweet-text youtube-title"></p>
-        <p class="tweet-meta">
-          <a id="youtube-channel" target="_blank" rel="noopener"></a> ·
-          <a id="youtube-link" target="_blank" rel="noopener">Watch on YouTube</a>
-        </p>
+        <p id="youtube-title" class="tweet-text"></p>
+        <div class="tweet-footer">
+          <p><a id="youtube-channel" target="_blank" rel="noopener"></a></p>
+          <p><a id="youtube-link" target="_blank" rel="noopener">Watch on YouTube</a></p>
+        </div>
       </div>
     </div>
-
-    <!-- The history stays folded away behind a small toggle. -->
-    <div id="history-bar" class="history-bar" hidden>
-      <button id="history-toggle" type="button" class="history-toggle" aria-expanded="false" aria-controls="history">
-        <svg class="icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-        <span>History</span>
-        <span id="history-count" class="history-count"></span>
-      </button>
-      <button id="clear-btn" type="button" class="clear-btn" aria-label="Clear the history of links.">
-        clear
-      </button>
-    </div>
-    <ul id="history" class="history" hidden></ul>
-
   </main>
 
-  <a class="support" href="https://ko-fi.com/bankosegger/goal?g=0" target="_blank" rel="noopener">support phib</a>
+  <footer class="footer">
+    <a href="https://ko-fi.com/bankosegger/goal?g=0" target="_blank" rel="noopener">Support phib</a>
+  </footer>
 
   <script src="post.js"></script>
   <script src="instagram.js"></script>

@@ -9,9 +9,8 @@ const shortLinkEl = $('short-link');
 const copyBtn = $('copy-btn');
 const clearBtn = $('clear-btn');
 const historyEl = $('history');
-const historyBarEl = $('history-bar');
+const historyPanelEl = $('history-panel');
 const historyToggleEl = $('history-toggle');
-const historyCountEl = $('history-count');
 const tweetLayoutEl = $('tweet-layout');
 const tweetPostEl = $('tweet-post');
 const commentsEl = $('comments');
@@ -87,7 +86,7 @@ function showQuote() {
     index = (index + 1) % QUOTES.length;
   }
   writeStorage(QUOTE_KEY, index);
-  document.querySelector('.card > .subtitle').textContent = QUOTES[index];
+  document.querySelector('.subtitle').textContent = QUOTES[index];
 }
 
 showQuote();
@@ -172,63 +171,50 @@ function saveHistory(items) {
 
 function deleteHistory() {
   removeStorage(HISTORY_KEY);
-  renderHistory();
+  setHistoryOpen(false);
 }
 
-const LINK_ICON =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
-  '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />' +
-  '<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>';
+const withoutScheme = (url) => url.replace(/^https?:\/\//, '');
 
 // The history list is folded away until the toggle is clicked.
 let historyOpen = false;
 
+function setHistoryOpen(open) {
+  historyOpen = open;
+  historyToggleEl.setAttribute('aria-expanded', String(open));
+  renderHistory();
+}
+
 function renderHistory() {
   const items = loadHistory();
-  historyBarEl.hidden = items.length === 0;
-  historyCountEl.textContent = items.length;
-  historyEl.hidden = !historyOpen || items.length === 0;
+  historyToggleEl.hidden = items.length === 0;
+  historyPanelEl.hidden = !historyOpen || items.length === 0;
   historyEl.innerHTML = '';
   for (const item of items) {
     const li = document.createElement('li');
     li.title = item.source && item.source !== item.target ? `${item.source}\n→ ${item.target}` : item.target;
 
-    const thumb = document.createElement('div');
-    thumb.className = 'history-thumb';
-    const post = item.tweet || item.instagram;
-    const thumbnail = post ? post.thumbnail && PhibPost.imageUrl(post.thumbnail) : item.youtube?.thumbnail;
-    if (thumbnail) {
-      const img = document.createElement('img');
-      img.src = thumbnail;
-      img.alt = '';
-      // Thumbnails disappear when a post is deleted, and Instagram's after a
-      // few days.
-      img.onerror = () => {
-        thumb.innerHTML = LINK_ICON;
-      };
-      thumb.appendChild(img);
-    } else {
-      thumb.innerHTML = LINK_ICON;
-    }
-
+    const row = document.createElement('p');
+    row.className = 'history-row';
     const a = document.createElement('a');
     a.href = item.shortUrl;
     a.target = '_blank';
     a.rel = 'noopener';
-    a.textContent = item.shortUrl.replace(/^https?:\/\//, '');
-
-    const target = document.createElement('span');
-    target.className = 'target';
-    target.textContent = describeTarget(item);
+    a.textContent = withoutScheme(item.shortUrl);
 
     const time = document.createElement('span');
-    time.className = 'history-time';
+    time.className = 'tweet-date';
     if (item.createdAt) {
       time.textContent = formatTimeAgo(item.createdAt);
       time.title = new Date(item.createdAt).toLocaleString();
     }
+    row.append(a, time);
 
-    li.append(thumb, a, target, time);
+    const target = document.createElement('p');
+    target.className = 'history-target';
+    target.textContent = describeTarget(item);
+
+    li.append(row, target);
     historyEl.appendChild(li);
   }
 }
@@ -292,7 +278,6 @@ function renderYouTube(youtube) {
   playerEl.src = embed;
   playerEl.title = youtube.title;
   playerEl.parentElement.style.setProperty('--ratio', youtube.short ? 9 / 16 : 16 / 9);
-  $('youtube-backdrop').src = youtube.thumbnail;
   $('youtube-title').textContent = youtube.title;
   const channelEl = $('youtube-channel');
   const channelUrl = PhibPost.safeHref(youtube.author.url);
@@ -340,7 +325,7 @@ function showError(message) {
 function showResult(data) {
   errorEl.hidden = true;
   shortLinkEl.href = data.shortUrl;
-  shortLinkEl.textContent = data.shortUrl;
+  shortLinkEl.textContent = withoutScheme(data.shortUrl);
   resultEl.hidden = false;
   // The short link goes in the address bar too, so it can be copied from there.
   // Only the path changes, since the page may not be on the short domain.
@@ -359,17 +344,14 @@ function showResult(data) {
     tweet: data.tweet && {
       handle: data.tweet.author.handle,
       text: data.tweet.text.slice(0, 140),
-      thumbnail: PhibPost.thumbnail(data.tweet, data.target),
     },
     youtube: data.youtube && {
       channel: data.youtube.author.name,
       title: data.youtube.title,
-      thumbnail: data.youtube.thumbnail,
     },
     instagram: data.instagram && {
       handle: data.instagram.author.handle,
       text: data.instagram.text.slice(0, 140),
-      thumbnail: PhibInstagram.thumbnail(data.instagram),
     },
   });
   saveHistory(items);
@@ -461,27 +443,25 @@ choiceViewBtn.addEventListener('click', () => shorten(true));
 // A different link needs its own answer.
 urlInput.addEventListener('input', hideChoice);
 
+let copyTimer;
 copyBtn.addEventListener('click', async () => {
+  clearTimeout(copyTimer);
   try {
     await navigator.clipboard.writeText(shortLinkEl.href);
-    copyBtn.classList.add('copied');
-    copyBtn.setAttribute('aria-label', 'Copied');
-    setTimeout(() => {
-      copyBtn.classList.remove('copied');
-      copyBtn.setAttribute('aria-label', 'Copy short link');
-    }, 1500);
+    copyBtn.dataset.copied = '';
+    copyBtn.textContent = 'copied';
   } catch {
-    copyBtn.setAttribute('aria-label', 'Copy failed');
+    copyBtn.textContent = 'copy failed';
   }
+  copyTimer = setTimeout(() => {
+    delete copyBtn.dataset.copied;
+    copyBtn.textContent = 'copy';
+  }, 1500);
 });
 
 clearBtn.addEventListener('click', deleteHistory);
 
-historyToggleEl.addEventListener('click', () => {
-  historyOpen = !historyOpen;
-  historyToggleEl.setAttribute('aria-expanded', String(historyOpen));
-  renderHistory();
-});
+historyToggleEl.addEventListener('click', () => setHistoryOpen(!historyOpen));
 
 renderHistory();
 loadLinkCount();

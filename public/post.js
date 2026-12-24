@@ -58,6 +58,10 @@
     return COMPACT_NUMBER.format(n);
   }
 
+  function plural(n, one, many = `${one}s`) {
+    return n === 1 ? one : many;
+  }
+
   // The date, or nothing when it's missing.
   function formatDate(iso, locale) {
     const date = new Date(iso);
@@ -95,23 +99,7 @@
 
   // Icons, from Lucide.
   const ICONS = {
-    replies: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
-    reposts:
-      '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
-    likes:
-      '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-    views: '<path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/>',
-    quotes:
-      '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 12a2 2 0 0 0 2-2V8H8"/><path d="M14 12a2 2 0 0 0 2-2V8h-2"/>',
-    bookmarks: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
     lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-    location: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
-    link:
-      '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
-    calendar:
-      '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/>',
-    readers:
-      '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
     play: '<path d="M7 4.5v15l12-7.5z"/>',
     previous: '<path d="m15 18-6-6 6-6"/>',
     next: '<path d="m9 18 6-6-6-6"/>',
@@ -178,6 +166,31 @@
     return html + escapeHtml(value.slice(pos));
   }
 
+  function renderHandle(...parts) {
+    return `<span class="tweet-handle">${escapeHtml(parts.filter(Boolean).join(' · '))}</span>`;
+  }
+
+  // Without an href the name is part of a link already, and so are its badges.
+  function renderNameLine(author, { href, handle = true, date } = {}) {
+    const name = escapeHtml(author.name);
+    return [
+      '<span class="tweet-name-row">',
+      href
+        ? `<a class="tweet-name" href="${escapeHtml(href)}" target="_blank" rel="noopener">${name}</a>`
+        : `<span class="tweet-name">${name}</span>`,
+      renderBadges(author, { link: Boolean(href) }),
+      handle ? renderHandle(`@${author.handle}`) : '',
+      date ? `<span class="tweet-date">${escapeHtml(date)}</span>` : '',
+      '</span>',
+    ].join('');
+  }
+
+  function renderNames(post, { href, locale, extra } = {}) {
+    const { author } = post;
+    const line = renderNameLine(author, { href, handle: false, date: formatDate(post.createdAt, locale) });
+    return `<div class="tweet-author-names">${line}${renderHandle(`@${author.handle}`, extra)}</div>`;
+  }
+
   // Twitter marks posts without a language with codes like qme (media only),
   // qht (hashtags only), und and zxx.
   function isLanguage(code) {
@@ -214,9 +227,9 @@
     return picked != null ? media[picked] : undefined;
   }
 
-  // The picture that stands for a post in link previews and the history: the
-  // picked photo or video, else the first of its media, its YouTube video, its
-  // link preview's image or its author's avatar.
+  // The picture that stands for a post in link previews: the picked photo or
+  // video, else the first of its media, its YouTube video, its link preview's
+  // image or its author's avatar.
   function thumbnail(post, target) {
     const { media, picked } = mediaOf(post, target);
     const item = (picked != null && media[picked]) || media[0];
@@ -240,7 +253,7 @@
     return `<button type="button" class="alt-badge" aria-expanded="false" aria-label="Media description">ALT</button><span class="alt-text" hidden>${escapeHtml(item.alt)}</span>`;
   }
 
-  // A video or GIF in a frame as wide as the post. GIFs loop silently, as on
+  // A video or GIF in a frame of its own shape. GIFs loop silently, as on
   // x.com, except one on a carousel's hidden slide (autoplay: false), which
   // waits to be scrolled to. The main one (the video a link picked) answers
   // the quality menu.
@@ -257,9 +270,8 @@
       main ? 'data-main' : '',
       item.alt ? `aria-label="${escapeHtml(item.alt)}"` : '',
     ].filter(Boolean);
-    const backdrop = poster ? `<img class="tweet-media-backdrop" src="${poster}" alt="" />` : '';
     const badge = gif ? '<span class="media-badge">GIF</span>' : '';
-    return `<div class="tweet-media" style="--ratio: ${ratio(item.width, item.height)}">${backdrop}<video ${attributes.join(' ')}></video>${badge}${renderAlt(item)}</div>`;
+    return `<div class="tweet-media" style="--ratio: ${ratio(item.width, item.height)}"><video ${attributes.join(' ')}></video>${badge}${renderAlt(item)}</div>`;
   }
 
   // Videos are numbered among the post's videos and GIFs, as /video/N counts them.
@@ -297,8 +309,7 @@
       if (item.type !== 'photo') {
         return renderPlayer(item, { preload });
       }
-      const src = escapeHtml(mediaUrl(item.url));
-      return `<div class="tweet-media tweet-photos" data-count="1" style="--ratio: ${ratio(item.width, item.height)}"><img class="tweet-media-backdrop" src="${src}" alt="" />${renderTile(item, post, items)}</div>`;
+      return `<div class="tweet-media tweet-photos" data-count="1" style="--ratio: ${ratio(item.width, item.height)}">${renderTile(item, post, items)}</div>`;
     }
     const tiles = items.map((item) => renderTile(item, post, items)).join('');
     return `<div class="tweet-media tweet-photos" data-count="${items.length}">${tiles}</div>`;
@@ -307,11 +318,12 @@
   // Photos and videos side by side in a strip that scrolls one at a time, with
   // arrows either side and a counter. slides are their frames (.tweet-media),
   // and aspect (width over height) sets how tall the carousel is at full
-  // width; each frame takes that size and fits its photo or video inside.
+  // width; each frame takes that size and fits its photo or video inside. A
+  // screen too low for that height narrows the carousel to its widest slide.
   // label says what it holds, for screen readers. It's drawn at the first
   // slide; in the browser, enhance scrolls it to start. Tweets and Instagram
   // posts (public/instagram.js) share it.
-  function renderCarousel(slides, { aspect, label, start = 0 }) {
+  function renderCarousel(slides, { aspect, widest = aspect, label, start = 0 }) {
     const count = slides.length;
     const frames = slides
       .map(
@@ -320,7 +332,7 @@
       )
       .join('');
     return [
-      `<div class="carousel" style="--carousel-ratio: ${aspect}"${start > 0 ? ` data-start="${start}"` : ''}>`,
+      `<div class="carousel" style="--carousel-ratio: ${aspect}${widest > aspect ? `; --carousel-widest: ${widest}` : ''}"${start > 0 ? ` data-start="${start}"` : ''}>`,
       `<div class="carousel-track" role="group" aria-roledescription="carousel" aria-label="${escapeHtml(label)}" tabindex="0">${frames}</div>`,
       `<button type="button" class="carousel-nav" data-step="-1" aria-label="Previous" disabled>${icon('previous')}</button>`,
       `<button type="button" class="carousel-nav" data-step="1" aria-label="Next">${icon('next')}</button>`,
@@ -338,7 +350,7 @@
     }
     const src = escapeHtml(mediaUrl(item.url));
     const lazy = current ? '' : ' loading="lazy"';
-    return `<div class="tweet-media"><img class="tweet-media-backdrop" src="${src}" alt=""${lazy} /><a class="carousel-photo" href="${src}" target="_blank" rel="noopener"><img class="tweet-photo" src="${src}" alt="${escapeHtml(item.alt || '')}"${lazy} /></a>${renderAlt(item)}</div>`;
+    return `<div class="tweet-media"><a class="carousel-photo" href="${src}" target="_blank" rel="noopener"><img class="tweet-photo" src="${src}" alt="${escapeHtml(item.alt || '')}"${lazy} /></a>${renderAlt(item)}</div>`;
   }
 
   // What a carousel of a tweet's media holds, for screen readers.
@@ -359,8 +371,13 @@
     const slides = items.map((item, index) =>
       renderSlide(item, { current: index === start, main: item === main, preload })
     );
-    const aspect = Math.min(...items.map((item) => ratio(item.width, item.height)));
-    return renderCarousel(slides, { aspect, label: describeMedia(items), start });
+    const ratios = items.map((item) => ratio(item.width, item.height));
+    return renderCarousel(slides, {
+      aspect: Math.min(...ratios),
+      widest: Math.max(...ratios),
+      label: describeMedia(items),
+      start,
+    });
   }
 
   // A YouTube video the post links to, playing in the post as on x.com.
@@ -369,11 +386,7 @@
       return '';
     }
     const start = Number(external.start) > 0 ? `?start=${Number(external.start)}` : '';
-    const thumb =
-      typeof external.thumbnail === 'string' && /^https:\/\//.test(external.thumbnail)
-        ? `<img class="tweet-media-backdrop" src="${escapeHtml(external.thumbnail)}" alt="" />`
-        : '';
-    return `<div class="tweet-media" style="--ratio: ${ratio(external.width || 16, external.height || 9)}">${thumb}<iframe class="tweet-video youtube-player" src="https://www.youtube-nocookie.com/embed/${external.id}${start}" title="YouTube video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`;
+    return `<div class="tweet-media" style="--ratio: ${ratio(external.width || 16, external.height || 9)}"><iframe class="tweet-video youtube-player" src="https://www.youtube-nocookie.com/embed/${external.id}${start}" title="YouTube video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>`;
   }
 
   // Media marked as possibly sensitive stays blurred until Show is clicked.
@@ -475,7 +488,7 @@
     if (!note || !note.text) {
       return '';
     }
-    return `<aside class="post-note"><p class="post-note-title">${icon('readers')}Readers added context</p><p class="post-note-text">${renderRichText(note.text, note.links)}</p></aside>`;
+    return `<aside class="post-note"><p class="post-note-title">Readers added context</p><p class="post-note-text">${renderRichText(note.text, note.links)}</p></aside>`;
   }
 
   // Small squares for the photos and video thumbnails of a quote or parent post.
@@ -492,40 +505,21 @@
     return `<span class="tweet-quote-images"${post.sensitive ? ' data-sensitive' : ''}>${thumbs}</span>`;
   }
 
-  // The counts shown under a post or, compact, inside a quote or parent post:
-  // the full form also has quotes and bookmarks and a label under each count.
-  const STAT_LABELS = {
-    replies: 'replies',
-    reposts: 'retweets',
-    likes: 'likes',
-    views: 'views',
-    quotes: 'quotes',
-    bookmarks: 'bookmarks',
-  };
-  const COMPACT_KEYS = ['replies', 'reposts', 'likes', 'views'];
-
-  function renderStats(stats, { compact = false } = {}) {
-    const keys = compact ? COMPACT_KEYS : Object.keys(STAT_LABELS);
-    const items = keys
-      .map((key) => {
-        const count = stats && stats[key];
-        if (typeof count !== 'number') {
-          return '';
-        }
-        const title = `${count} ${STAT_LABELS[key]}`;
-        return compact
-          ? `<span class="compact-stat" title="${escapeHtml(title)}">${icon(key)}${escapeHtml(formatCount(count))}</span>`
-          : `<span class="tweet-stat" title="${escapeHtml(title)}">${icon(key)}<span>${escapeHtml(formatCount(count))}</span></span>`;
+  // Counts are words rather than x.com's icons, which look like buttons but
+  // would do nothing here.
+  function renderCounts(counts) {
+    return counts
+      .filter(([count]) => count > 0)
+      .map(([count, one, many]) => {
+        const label = plural(count, one, many);
+        return `<span title="${WHOLE_NUMBER.format(count)} ${label}">${formatCount(count)} ${label}</span>`;
       })
       .join('');
-    return compact && items ? `<span class="compact-stats">${items}</span>` : items;
   }
 
-  // The name, badges, handle and date of a quote or parent post.
-  function renderCompactAuthor(post, locale) {
-    const formatted = formatDate(post.createdAt, locale);
-    const date = formatted ? ` · ${escapeHtml(formatted)}` : '';
-    return `<span class="tweet-name-row"><span class="tweet-name">${escapeHtml(post.author.name)}</span>${renderBadges(post.author, { link: false })}</span><span class="tweet-handle">@${escapeHtml(post.author.handle)}${date}</span>`;
+  function renderFooter(counts, links) {
+    const stats = renderCounts(counts);
+    return `<div class="tweet-footer">${stats ? `<p class="tweet-stats">${stats}</p>` : ''}<p>${links.join('')}</p></div>`;
   }
 
   // The quoted post: a smaller post in a box that opens its own phib page, or a
@@ -535,12 +529,12 @@
       return '';
     }
     if (quote.unavailable || !quote.author) {
-      return `<div class="tweet-quote tweet-quote-unavailable">${escapeHtml(quote.message || 'This post is unavailable.')}</div>`;
+      return `<div class="tweet-quote">${escapeHtml(quote.message || 'This post is unavailable.')}</div>`;
     }
     const text = quote.text
       ? `<span class="tweet-text">${renderRichText(quote.text, quote.links, { linked: false })}</span>`
       : '';
-    return `<a class="tweet-quote" href="${escapeHtml(postPage(quote))}"><span class="tweet-author">${renderAvatar(quote.author)}<span class="tweet-author-names">${renderCompactAuthor(quote, locale)}</span></span>${text}${renderThumbs(quote)}${quote.card ? renderCard(quote.card, { link: false }) : ''}${renderStats(quote.stats, { compact: true })}</a>`;
+    return `<a class="tweet-quote" href="${escapeHtml(postPage(quote))}"><span class="tweet-author">${renderAvatar(quote.author)}${renderNameLine(quote.author, { date: formatDate(quote.createdAt, locale) })}</span>${text}${renderThumbs(quote)}${quote.card ? renderCard(quote.card, { link: false }) : ''}</a>`;
   }
 
   // The post a reply answers, above it as in a thread on x.com, opening its own
@@ -552,7 +546,7 @@
     const text = parent.text
       ? `<span class="tweet-text">${renderRichText(parent.text, parent.links, { linked: false })}</span>`
       : '';
-    return `<a class="post-parent" href="${escapeHtml(postPage(parent))}"><span class="post-parent-gutter">${renderAvatar(parent.author)}</span><span class="post-parent-main"><span class="post-parent-head">${renderCompactAuthor(parent, locale)}</span>${text}${renderThumbs(parent)}${renderStats(parent.stats, { compact: true })}</span></a>`;
+    return `<a class="post-parent" href="${escapeHtml(postPage(parent))}"><span class="post-parent-gutter">${renderAvatar(parent.author)}</span><span class="post-parent-main">${renderNameLine(parent.author, { date: formatDate(parent.createdAt, locale) })}${text}${renderThumbs(parent)}</span></a>`;
   }
 
   // The post --------------------------------------------------------------------
@@ -563,26 +557,23 @@
     const { profile } = author;
     const facts = [];
     if (profile.location) {
-      facts.push(`<span>${icon('location')}${escapeHtml(profile.location)}</span>`);
+      facts.push(`<span>${escapeHtml(profile.location)}</span>`);
     }
     const website = profile.website && safeHref(profile.website.url);
     if (website) {
       facts.push(
-        `<a href="${escapeHtml(website)}" target="_blank" rel="noopener nofollow">${icon('link')}${escapeHtml(profile.website.display || website)}</a>`
+        `<a href="${escapeHtml(website)}" target="_blank" rel="noopener nofollow">${escapeHtml(profile.website.display || website)}</a>`
       );
     }
     if (profile.joined) {
       const joined = new Date(profile.joined).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
-      facts.push(`<span>${icon('calendar')}Joined ${escapeHtml(joined)}</span>`);
+      facts.push(`<span>Joined ${escapeHtml(joined)}</span>`);
     }
-    const counts = [
-      [profile.following, 'Following'],
-      [profile.followers, 'Followers'],
-      [profile.posts, 'Posts'],
-    ]
-      .filter(([count]) => typeof count === 'number')
-      .map(([count, label]) => `<span><strong>${escapeHtml(formatCount(count))}</strong> ${label}</span>`)
-      .join('');
+    const counts = renderCounts([
+      [profile.following, 'following', 'following'],
+      [profile.followers, 'follower'],
+      [profile.posts, 'post'],
+    ]);
     const banner = isTwimg(profile.banner)
       ? `<img class="profile-banner" src="${escapeHtml(mediaUrl(`${profile.banner}/600x200`))}" alt="" />`
       : '<span class="profile-banner"></span>';
@@ -600,12 +591,13 @@
     ].join('');
   }
 
-  function renderAuthor(author, { locale } = {}) {
+  function renderAuthor(post, { locale } = {}) {
+    const { author } = post;
     const href = safeHref(author.url) || `https://x.com/${encodeURIComponent(author.handle)}`;
     const avatar = author.profile
       ? `<button type="button" class="author-avatar-btn" aria-label="About @${escapeHtml(author.handle)}">${renderAvatar(author)}</button>`
       : renderAvatar(author);
-    const names = `<div class="tweet-author-names"><span class="tweet-name-row"><a class="tweet-name" href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(author.name)}</a>${renderBadges(author)}</span><span class="tweet-handle">@${escapeHtml(author.handle)}</span></div>`;
+    const names = renderNames(post, { href, locale, extra: post.edited && 'Edited' });
     return `<div class="tweet-author">${avatar}${names}${author.profile ? renderProfileCard(author, locale) : ''}</div>`;
   }
 
@@ -614,7 +606,7 @@
       return '';
     }
     const href = safeHref(user.url) || `https://x.com/${encodeURIComponent(user.handle)}`;
-    return `<p class="post-repost">${icon('reposts')}<span><a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(user.name || `@${user.handle}`)}</a> reposted</span></p>`;
+    return `<p class="post-repost"><a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(user.name || `@${user.handle}`)}</a> reposted</p>`;
   }
 
   // Shown on an earlier version of an edited post.
@@ -647,10 +639,10 @@
     const lang = isLanguage(post.lang) ? ` lang="${escapeHtml(post.lang)}"` : '';
     let html = `<p class="tweet-text"${lang}${post.long ? ' data-long' : ''}>${renderRichText(post.text, post.links)}</p>`;
     if (post.long) {
-      html += '<button type="button" class="text-more" hidden>Show more</button>';
+      html += '<button type="button" class="text-btn text-more" hidden>Show more</button>';
     }
     if (isLanguage(post.lang) && postId(post)) {
-      html += `<button type="button" class="post-translate" data-id="${escapeHtml(postId(post))}" data-lang="${escapeHtml(post.lang)}" hidden>Translate post</button><div class="post-translation" hidden></div>`;
+      html += `<button type="button" class="text-btn post-translate" data-id="${escapeHtml(postId(post))}" data-lang="${escapeHtml(post.lang)}" hidden>Translate post</button><div class="post-translation" hidden></div>`;
     }
     return html;
   }
@@ -666,28 +658,30 @@
     return `<select class="video-quality" aria-label="Video quality">${options}</select>`;
   }
 
-  function renderMeta(post, { target, locale }) {
+  function renderPostFooter(post, target) {
     const item = pickedMedia(post, target);
-    const parts = [];
-    const date = formatDate(post.createdAt, locale);
-    if (date) {
-      parts.push(escapeHtml(date));
-    }
-    if (post.edited) {
-      parts.push('<span class="post-edited">Edited</span>');
-    }
+    const stats = post.stats || {};
+    const links = [];
     const url = safeHref(post.url);
     if (url) {
-      parts.push(`<a href="${escapeHtml(url)}" target="_blank" rel="noopener">View on X</a>`);
+      links.push(`<a href="${escapeHtml(url)}" target="_blank" rel="noopener">View on X</a>`);
     }
     const file = safeHref(target);
     if (item && file && file !== post.url) {
-      parts.push(`<a href="${escapeHtml(file)}" target="_blank" rel="noopener">Open ${item.type === 'photo' ? 'photo' : 'video'} file</a>`);
+      links.push(`<a href="${escapeHtml(file)}" target="_blank" rel="noopener">Open ${item.type === 'photo' ? 'photo' : 'video'} file</a>`);
     }
     if (item && Array.isArray(item.variants) && item.variants.length > 1) {
-      parts.push(renderQuality(item));
+      links.push(renderQuality(item));
     }
-    return `<p class="tweet-meta">${parts.join(' · ')}</p>`;
+    return renderFooter(
+      [
+        [stats.replies, 'reply', 'replies'],
+        [stats.retweets, 'repost'],
+        [stats.likes, 'like'],
+        [stats.views, 'view'],
+      ],
+      links
+    );
   }
 
   // The inside of an <article class="tweet">: the whole post as phib shows it.
@@ -699,7 +693,7 @@
     return [
       renderRepost(post.repostedBy),
       renderParent(post.parent, { locale }),
-      renderAuthor(post.author, { locale }),
+      renderAuthor(post, { locale }),
       renderStale(post),
       post.parent ? '' : renderReplyingTo(post.replyingTo),
       renderText(post),
@@ -709,8 +703,7 @@
       hasMedia ? '' : renderCard(post.card),
       renderQuote(post.quote, { locale }),
       renderNote(post.note),
-      renderMeta(post, { target, locale }),
-      `<div class="tweet-stats">${renderStats(post.stats)}</div>`,
+      renderPostFooter(post, target),
     ].join('');
   }
 
@@ -922,21 +915,22 @@
   return {
     escapeHtml,
     safeHref,
-    icon,
     mediaUrl,
     imageUrl,
     formatCount,
-    formatDate,
+    plural,
     ratio,
     postId,
     pickedMedia,
     thumbnail,
     renderPost,
-    renderBadges,
     renderAvatar,
+    renderNameLine,
+    renderNames,
     renderRichText,
     renderAttachments,
     renderCarousel,
+    renderFooter,
     enhance,
   };
 });

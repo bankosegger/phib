@@ -19,15 +19,10 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (PhibPost) {
   'use strict';
 
-  const { escapeHtml, safeHref, mediaUrl, formatCount, formatDate, ratio, icon, renderAvatar, renderBadges, renderRichText } =
-    PhibPost;
+  const { escapeHtml, safeHref, mediaUrl, ratio, renderAvatar, renderNames, renderRichText } = PhibPost;
 
-  // Lucide's download icon.
-  const DOWNLOAD_ICON =
-    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>';
-
-  // The picture that stands for a post in link previews and the history: its
-  // first photo or the first frame of its first video.
+  // The picture that stands for a post in link previews: its first photo or the
+  // first frame of its first video.
   function thumbnail(post) {
     const item = Array.isArray(post.media) ? post.media[0] : undefined;
     if (item) {
@@ -53,17 +48,15 @@
     }
     const what = item.type === 'video' ? 'video' : 'photo';
     const label = post.media.length > 1 ? `Download ${what} ${index + 1} of ${post.media.length}` : `Download ${what}`;
-    return `<a class="media-download" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(fileName(post, item, index))}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">${DOWNLOAD_ICON}</a>`;
+    return `<a class="media-download" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" download="${escapeHtml(fileName(post, item, index))}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}">download</a>`;
   }
 
-  // A photo or video in a frame as wide as the post, over a blurred copy of
-  // its picture; in a carousel, the frame takes the carousel's size instead.
-  // Only the first one loads before it's scrolled to.
+  // A photo or video in a frame of its shape; in a carousel, the frame takes the
+  // carousel's size instead. Only the first one loads before it's scrolled to.
   function renderFrame(post, item, index) {
     const picture = item.type === 'video' ? item.thumbnail : item.url;
     const src = picture ? escapeHtml(mediaUrl(picture)) : '';
     const lazy = index > 0 ? ' loading="lazy"' : '';
-    const backdrop = src ? `<img class="tweet-media-backdrop" src="${src}" alt=""${lazy} />` : '';
     let content;
     if (item.type === 'video') {
       const label = item.alt ? ` aria-label="${escapeHtml(item.alt)}"` : '';
@@ -71,7 +64,7 @@
     } else {
       content = `<img class="tweet-photo" src="${src}" alt="${escapeHtml(item.alt || '')}"${lazy} />`;
     }
-    return `<div class="tweet-media ig-media" style="--ratio: ${ratio(item.width, item.height)}">${backdrop}${content}${renderDownload(post, item, index)}</div>`;
+    return `<div class="tweet-media" style="--ratio: ${ratio(item.width, item.height)}">${content}${renderDownload(post, item, index)}</div>`;
   }
 
   // Several photos and videos share a carousel (see public/post.js), as tall
@@ -92,9 +85,10 @@
     return media.length === 1 ? renderFrame(post, media[0], 0) : renderCarousel(post);
   }
 
-  function renderAuthor(author) {
+  function renderAuthor(post, locale) {
+    const { author } = post;
     const href = safeHref(author.url) || `https://www.instagram.com/${encodeURIComponent(author.handle)}/`;
-    return `<div class="tweet-author">${renderAvatar(author)}<div class="tweet-author-names"><span class="tweet-name-row"><a class="tweet-name" href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(author.name)}</a>${renderBadges(author)}</span><span class="tweet-handle">@${escapeHtml(author.handle)}</span></div></div>`;
+    return `<div class="tweet-author">${renderAvatar(author)}${renderNames(post, { href, locale, extra: post.location })}</div>`;
   }
 
   // Long captions fold behind Show more, which public/post.js runs.
@@ -104,60 +98,34 @@
     }
     const long = post.text.length > 280 || post.text.split('\n').length > 6;
     const html = `<p class="tweet-text"${long ? ' data-long' : ''}>${renderRichText(post.text, post.links)}</p>`;
-    return long ? `${html}<button type="button" class="text-more" hidden>Show more</button>` : html;
+    return long ? `${html}<button type="button" class="text-btn text-more" hidden>Show more</button>` : html;
   }
 
-  function renderMeta(post, locale) {
-    const parts = [];
-    const date = formatDate(post.createdAt, locale);
-    if (date) {
-      parts.push(escapeHtml(date));
-    }
-    if (post.location) {
-      parts.push(escapeHtml(post.location));
-    }
-    const url = safeHref(post.url);
-    if (url) {
-      parts.push(`<a href="${escapeHtml(url)}" target="_blank" rel="noopener">View on Instagram</a>`);
-    }
-    return `<p class="tweet-meta">${parts.join(' · ')}</p>`;
-  }
-
-  // [icon, count, what it counts]. Accounts can hide likes and views, which
-  // are then left out.
-  const STATS = [
-    ['likes', 'likes', 'likes'],
-    ['replies', 'comments', 'comments'],
-    ['views', 'views', 'views'],
-  ];
-
-  function renderStats(stats) {
-    return STATS.map(([name, key, label]) => {
-      const value = stats && stats[key];
-      if (typeof value !== 'number') {
-        return '';
-      }
-      return `<span class="tweet-stat" title="${escapeHtml(`${value} ${label}`)}">${icon(name)}<span>${escapeHtml(formatCount(value))}</span></span>`;
-    }).join('');
+  // Accounts can hide likes and views, which are then left out.
+  function renderFooter(post) {
+    const stats = post.stats || {};
+    const href = safeHref(post.url);
+    return PhibPost.renderFooter(
+      [
+        [stats.likes, 'like'],
+        [stats.comments, 'comment'],
+        [stats.views, 'view'],
+      ],
+      href ? [`<a href="${escapeHtml(href)}" target="_blank" rel="noopener">View on Instagram</a>`] : []
+    );
   }
 
   // The inside of an <article class="tweet">: the whole post as phib shows it.
   // locale formats the date.
   function renderPost(post, { locale } = {}) {
-    return [
-      renderAuthor(post.author),
-      renderText(post),
-      renderMedia(post),
-      renderMeta(post, locale),
-      `<div class="tweet-stats">${renderStats(post.stats)}</div>`,
-    ].join('');
+    return [renderAuthor(post, locale), renderText(post), renderMedia(post), renderFooter(post)].join('');
   }
 
   // In the browser ------------------------------------------------------------
 
   // Saves a photo or video under its file name. The file comes through phib's
   // proxy, which hands out videos a few megabytes at a time, so it's fetched in
-  // as many pieces as that takes and put back together; the button fills up as
+  // as many pieces as that takes and put back together; the button counts up as
   // they come in. If it fails, the button opens the file on Instagram's
   // servers instead, where it can be saved from the browser's player.
   async function download(link) {
@@ -190,7 +158,7 @@
         total = range ? Number(range[1]) : Infinity;
         start += part.size;
         if (range) {
-          link.style.setProperty('--progress', String(Math.min(start / total, 1)));
+          link.textContent = `${Math.min(Math.round((start / total) * 100), 100)}%`;
         }
       }
       const url = URL.createObjectURL(new Blob(parts, { type }));
@@ -201,12 +169,14 @@
       save.click();
       save.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
+      link.textContent = 'download';
     } catch {
       link.dataset.failed = 'true';
+      link.textContent = 'open file';
       link.title = 'Could not download this file here. Click again to open it instead.';
+      link.removeAttribute('aria-label');
     } finally {
       link.removeAttribute('aria-busy');
-      link.style.removeProperty('--progress');
     }
   }
 

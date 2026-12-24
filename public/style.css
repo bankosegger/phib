@@ -1,5 +1,8 @@
-/* Phib styles. The base element styles and tokens come from the
- * bankosegger.me look (banko.css), copied here so phib has no external CSS. */
+/* Phib styles. The tokens and base styles come from bankosegger.me's
+ * global.css, copied here so phib has no external CSS: four colours that
+ * follow the system's light or dark setting, square corners, hairlines,
+ * underlined links and buttons that are bare text. Ink is for the thing
+ * itself, muted for what surrounds it. */
 
 @font-face {
   font-family: "Plus Jakarta Sans";
@@ -9,6 +12,7 @@
   font-display: swap;
 }
 
+/* For the wordmark and headings only. */
 @font-face {
   font-family: "Instrument Serif";
   src: url("/fonts/InstrumentSerif-Italic.woff2") format("woff2");
@@ -18,28 +22,38 @@
 }
 
 :root {
-  /* Neutral graphite: no hue, so the shared media carries the colour. */
-  --phib-canvas: #0f0f10;
-  --phib-stone: #2a2a2d;
-  --phib-sand: #1c1c1e;
-  --phib-ink: #ececec;
-  --phib-muted: #8b8b90;
-  --phib-linen: #3a3a3d;
-  --phib-accent: #ececec;
-  --phib-error: #e5484d;
-  /* Boxes for the short link, video and replies. */
-  --phib-box: #151516;
-  --phib-box-line: #232326;
+  --phib-canvas: #fff;
+  --phib-ink: #151515;
+  --phib-muted: #767676;
+  --phib-line: #e6e6e6;
 
-  --phib-font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell,
-    "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-  --phib-hairline: inset 0 0 0 1px var(--phib-stone);
-  --phib-ease: cubic-bezier(0.2, 0, 0, 1);
+  /* Labels and buttons over photos and videos, the same in light and dark. */
+  --phib-overlay: #000000b3;
 
-  color-scheme: dark;
+  --phib-font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --phib-font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
+
+  --phib-measure: 600px;
+  --phib-gutter: 20px;
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --phib-canvas: #111;
+    --phib-ink: #e8e8e8;
+    --phib-muted: #8c8c8c;
+    --phib-line: #2a2a2a;
+  }
 }
 
 /* Base ------------------------------------------------------------------- */
+
+/* Author display rules (e.g. flex) would otherwise override the hidden attribute. */
+[hidden] {
+  display: none !important;
+}
 
 *,
 *::before,
@@ -50,71 +64,64 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scrollbar-width: thin;
-  scrollbar-color: var(--phib-linen) transparent;
   /* No sideways wobble if something is a pixel too wide. */
   overflow-x: clip;
 }
 
 body {
-  position: relative;
-  margin: 0;
-  padding: 0 16px;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
+  max-width: var(--phib-measure);
   /* svh stays put when the mobile URL bar collapses; dvh would resize the
    * page mid-scroll. */
   min-height: 100vh;
   min-height: 100svh;
+  margin: 0 auto;
+  padding: 0 var(--phib-gutter);
   background: var(--phib-canvas);
   color: var(--phib-ink);
   font-family: var(--phib-font);
-  font-size: 0.875rem;
-  font-weight: 400;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "calt", "rlig";
+  font-size: 0.9375rem;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
-::selection {
-  background: #ffffff2e;
-}
-
 :focus-visible {
-  outline: 1.5px solid var(--phib-accent);
-  outline-offset: 2px;
-  border-radius: 6px;
+  outline: 1px solid var(--phib-ink);
+  outline-offset: 3px;
 }
 
 h1,
 h2 {
-  color: var(--phib-ink);
-  font-weight: 600;
-  letter-spacing: -0.006em;
-  line-height: 1.25;
+  margin: 0;
+  font-family: var(--phib-font-display);
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.2;
 }
 
 h1 {
-  font-size: 1.125rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  margin: 2.5rem 0 1rem;
+  font-size: 2.25rem;
+}
+
+h2 {
+  font-size: 1.5rem;
 }
 
 p {
-  margin: 0 0 1.25em;
+  margin: 0;
 }
 
 a {
-  color: var(--phib-ink);
-  text-decoration: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--phib-muted);
+  text-underline-offset: 0.2em;
   -webkit-tap-highlight-color: transparent;
 }
 
 a:hover {
-  text-decoration: underline;
+  text-decoration-color: currentColor;
 }
 
 img,
@@ -124,77 +131,38 @@ svg {
   height: auto;
 }
 
-/* Forms ------------------------------------------------------------------ */
-
 button {
-  -webkit-appearance: none;
   appearance: none;
-  background: var(--phib-canvas);
+  padding: 0;
   border: 0;
-  box-shadow: var(--phib-hairline);
+  background: none;
   color: var(--phib-muted);
-  font: 500 0.8125rem/1.2 var(--phib-font);
-  padding: 6px 12px;
-  border-radius: 6px;
+  font: inherit;
   cursor: pointer;
-  transition:
-    transform 0.14s var(--phib-ease),
-    background 0.16s ease,
-    color 0.16s ease;
 }
 
 button:hover {
-  background: var(--phib-sand);
   color: var(--phib-ink);
 }
 
-button:active {
-  transform: scale(0.96);
-}
-
-button[type="submit"] {
-  background: var(--phib-ink);
-  box-shadow: none;
-  color: var(--phib-canvas);
-}
-
-button[type="submit"]:hover {
-  background: #ffffff;
-  color: var(--phib-canvas);
-}
-
-button[disabled],
-input[disabled] {
-  opacity: 0.45;
+button:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-input[type="url"],
-input[type="password"],
-input[type="search"] {
-  background: var(--phib-box);
-  border: 1px solid var(--phib-stone);
-  color: var(--phib-ink);
-  font-family: var(--phib-font);
-  font-size: 0.8125rem;
-  padding: 6px 10px;
-  border-radius: 6px;
-  min-height: 32px;
-  transition: border-color 0.16s ease;
+input {
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--phib-line);
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }
 
-input:focus {
+input:focus-visible {
+  border-color: var(--phib-ink);
   outline: none;
-  border-color: var(--phib-muted);
-}
-
-/* While a link is being shortened; "Shortening…" stays readable. */
-form[aria-busy="true"] button {
-  cursor: progress;
-}
-
-form[aria-busy="true"] button[type="submit"] {
-  opacity: 0.7;
 }
 
 /* 16px keeps iOS Safari from zooming in when a field gains focus. */
@@ -204,58 +172,90 @@ form[aria-busy="true"] button[type="submit"] {
   }
 }
 
-/* Phib ------------------------------------------------------------------- */
+/* Page ------------------------------------------------------------------- */
 
-.result,
-.tweet,
-.comments {
-  background: var(--phib-box);
-  box-shadow: inset 0 0 0 1px var(--phib-box-line);
-  border-radius: 8px;
+main {
+  flex: 1;
+  padding: 4rem 0 2.5rem;
 }
 
-
-[hidden] {
-  display: none !important;
+@media (max-width: 685px) {
+  main {
+    padding-top: 2.5rem;
+  }
 }
 
-.card {
-  width: 100%;
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.header > h1 {
   min-width: 0;
-  max-width: 420px;
-  padding: 2rem;
-  background: transparent;
-  border: none;
 }
 
-.card h1 {
-  margin: 0 0 0.4rem;
+.subtitle {
+  margin-top: 0.5rem;
+  color: var(--phib-muted);
 }
 
-/* The wordmark: a big italic serif that loads as a long "Phhhhhhhhhib" and
- * collapses into "Phib", the way a link gets shortened. Shrinking the font
- * size of the extra letters closes the gap with no measuring. Eight extra
- * h's are as many as fit across the card. */
+h1 + .subtitle {
+  margin-top: 1rem;
+}
+
+.header > a,
+.header > button,
+.text-btn,
+.tweet-footer a,
+.footer a {
+  color: var(--phib-muted);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+
+.header > a,
+.header > button {
+  flex: none;
+  padding: 0.25rem 0;
+}
+
+.header > a:hover,
+.header > button:hover,
+.header > button[aria-expanded='true'],
+.text-btn:hover,
+.tweet-footer a:hover,
+.footer a:hover {
+  color: var(--phib-ink);
+}
+
+.text-btn {
+  padding: 0.25rem 0;
+}
+
+.footer {
+  padding: 1.5rem 0 2rem;
+}
+
+/* The wordmark loads as a long "Phhhhhhhhhib" and collapses into "Phib", the
+ * way a link gets shortened. Shrinking the font size of the extra letters
+ * closes the gap with no measuring. */
 .logo {
-  display: inline-block;
-  font-family: "Instrument Serif", Georgia, serif;
-  font-style: italic;
-  font-size: 4rem;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
+  /* The shrinking letters would otherwise nudge the page below as they go. */
+  height: 1.2em;
   white-space: nowrap;
 }
 
-.card .logo {
-  margin-bottom: 0.5rem;
+.logo a {
+  text-decoration: none;
 }
 
-/* On the pages short links open, the logo links home. */
-.watch-title,
-.watch-title:hover {
-  color: inherit;
-  text-decoration: none;
+/* Small phones have no room for the whole long wordmark beside the link. */
+@media (max-width: 389px) {
+  .logo a .logo-extra > :nth-child(n + 5) {
+    display: none;
+  }
 }
 
 .logo-extra > span {
@@ -297,28 +297,16 @@ form[aria-busy="true"] button[type="submit"] {
   }
 }
 
-@media (max-width: 520px) {
-  .logo {
-    font-size: 3.25rem;
-  }
-}
-
-.subtitle {
-  margin: 0 0 1.25rem;
-  color: var(--phib-muted);
-  font-size: 0.8125rem;
-}
+/* Shortening ------------------------------------------------------------- */
 
 form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  margin-top: 2rem;
 }
 
 .row {
   display: flex;
-  gap: 0.5rem;
-  width: 100%;
+  align-items: baseline;
+  gap: 1rem;
 }
 
 .row input {
@@ -326,304 +314,190 @@ form {
   min-width: 0;
 }
 
+.row button {
+  padding: 0.4rem 0;
+}
+
+/* While a link is being shortened; "Shortening…" stays readable. */
+form[aria-busy='true'] button {
+  cursor: progress;
+}
+
+form[aria-busy='true'] button[type='submit'] {
+  opacity: 1;
+}
+
 .choice {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-top: 0.75rem;
 }
 
-.choice-label {
+.choice > :first-child {
   margin-right: auto;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
 }
 
-.choice-btn {
-  padding: 4px 10px;
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.choice-btn-primary {
+/* The two answers are links in a sentence more than tools beside it. */
+.choice button {
   color: var(--phib-ink);
-  box-shadow: inset 0 0 0 1px var(--phib-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--phib-muted);
+  text-underline-offset: 0.2em;
+}
+
+.choice button:hover {
+  text-decoration-color: currentColor;
 }
 
 .error {
-  color: var(--phib-error);
-  font-size: 0.8125rem;
-  margin: 0.875rem 0 0;
+  margin-top: 0.75rem;
 }
 
-/* How many links phib has made, under the field and the short link. */
-.link-count {
-  margin: 0.75rem 0 0;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
+.result,
+.history-row,
+.history-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
 }
 
 .result {
-  margin-top: 0.5rem;
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-height: 32px;
-  padding: 2px 3px 2px 10px;
-  border-radius: 6px;
+  margin-top: 0.75rem;
 }
 
 .result a {
-  flex: 1;
-  color: var(--phib-ink);
-  text-decoration: none;
-  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.result button {
+  flex: none;
+  padding: 0.25rem 0;
   font-size: 0.8125rem;
+}
+
+.result button[data-copied] {
+  color: var(--phib-ink);
+}
+
+.link-count {
+  margin-top: 0.75rem;
+  color: var(--phib-muted);
+  font-size: 0.8125rem;
+}
+
+.history-panel {
+  margin-top: 3rem;
+}
+
+.history {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history li {
+  margin-bottom: 1.25rem;
+}
+
+.history-target {
   overflow: hidden;
+  color: var(--phib-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.result a:hover {
-  text-decoration: underline;
-}
-
-.copy-btn {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  flex-shrink: 0;
-  border-radius: 4px;
-  background: transparent;
-  box-shadow: var(--phib-hairline);
-  color: var(--phib-muted);
-  transition: box-shadow 0.15s ease, transform 0.1s ease, color 0.15s ease;
-}
-
-.copy-btn:hover {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--phib-muted);
-  color: var(--phib-ink);
-}
-
-.copy-btn:active {
-  transform: scale(0.9);
-}
-
-.copy-btn .icon {
-  width: 14px;
-  height: 14px;
-}
-
-.copy-btn .icon-check {
-  display: none;
-  color: var(--phib-accent);
-}
-
-.copy-btn.copied .icon-copy {
-  display: none;
-}
-
-.copy-btn.copied .icon-check {
-  display: block;
-  animation: pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.copy-btn.copied {
-  box-shadow: inset 0 0 0 1px var(--phib-accent);
-}
-
-@keyframes pop {
-  0% {
-    transform: scale(0.3) rotate(-30deg);
-    opacity: 0;
-  }
-  60% {
-    transform: scale(1.25) rotate(6deg);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1) rotate(0deg);
-    opacity: 1;
-  }
-}
-
-.tooltip {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%) translateY(4px);
-  background: var(--phib-accent);
-  color: var(--phib-canvas);
-  font-size: 11px;
-  font-weight: 500;
-  padding: 4px 9px;
-  border-radius: 5px;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease, transform 0.15s ease;
-}
-
-.tooltip::after {
-  content: '';
-  position: absolute;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  border: 4px solid transparent;
-  border-top-color: var(--phib-accent);
-}
-
-.copy-btn.copied .tooltip {
-  opacity: 1;
-  transform: translateX(-50%) translateY(0);
-}
-
-/* With a tweet showing, the card widens: the tweet takes a column as wide as
- * x.com's timeline and the replies sit beside it. The short link then sits on
- * the same line as the field instead of below it. */
-.card:has(.tweet-layout:not([hidden])) {
-  max-width: 1080px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 0.5rem;
-  align-items: start;
-}
-
-.card:has(.tweet-layout:not([hidden])) > * {
-  grid-column: 1 / -1;
-}
-
-.card:has(.tweet-layout:not([hidden])) > .logo {
-  justify-self: start;
-}
-
-.card:has(> .tweet-layout:not([hidden])):has(> .result:not([hidden])) > form {
-  grid-column: 1;
-}
-
-.card:has(.tweet-layout:not([hidden])) > .result {
-  grid-column: 2;
-  max-width: 340px;
-  margin-top: 0;
-}
+/* Post ------------------------------------------------------------------- */
 
 .tweet-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 600px) minmax(0, 420px);
-  justify-content: center;
-  align-items: start;
-  gap: 1rem;
-  margin-top: 1rem;
+  margin-top: 2rem;
 }
 
-/* YouTube videos have no replies column. */
-.tweet-layout:has(> :only-child) {
-  grid-template-columns: minmax(0, 600px);
-}
-
-/* The replies follow the page as it scrolls past a tall video, and scroll
- * inside once they are taller than the window. */
-.tweet-layout .comments {
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100svh - 2rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-/* Narrow screens stack the replies under the post (and let them scroll with
- * the page; see the touch screen rules at the end). */
-@media (max-width: 860px) {
-  .tweet-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 520px) {
-  .card {
-    padding: 1.5rem 0;
-  }
+/* The home page has the form above the post. */
+.link-count ~ .tweet-layout {
+  margin-top: 3rem;
 }
 
 /* The tweet is a size container so its media can size to its width (cqw). */
 .tweet {
-  padding: 1rem;
+  --media-height: min(70vh, 640px);
   container-type: inline-size;
-}
-
-.tweet-text:empty {
-  display: none;
 }
 
 .tweet-author {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: 0.75rem;
   min-width: 0;
 }
 
 .tweet-author-names {
+  flex: 1;
   min-width: 0;
 }
 
-.tweet-avatar {
-  width: 32px;
-  height: 32px;
+.tweet-avatar,
+.comment-avatar,
+.profile-avatar {
   border-radius: 50%;
+  background: var(--phib-line);
+}
+
+.tweet-avatar {
   flex-shrink: 0;
-  background: var(--phib-box-line);
+  width: 40px;
+  height: 40px;
 }
 
 /* Businesses have square avatars, as on x.com. */
 .tweet-avatar[data-shape='square'],
 .comment-avatar[data-shape='square'],
 .profile-avatar[data-shape='square'] {
-  border-radius: 20%;
+  border-radius: 0;
 }
 
-.tweet-name {
-  display: block;
-  color: var(--phib-ink);
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 0.8125rem;
-  line-height: 1.25;
+.tweet-name-row {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.tweet-name,
+.tweet-handle {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tweet-name:hover {
-  text-decoration: underline;
-}
-
 .tweet-handle {
+  display: block;
+  /* When the line gets tight, the handle gives way before the name. */
+  flex-shrink: 3;
   color: var(--phib-muted);
-  font-size: 0.75rem;
-  font-weight: 400;
+  font-size: 0.8125rem;
 }
 
-/* A name and the badges after it: long names shorten, the badges stay. */
-.tweet-name-row {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
+.tweet-date {
+  flex: none;
+  margin-left: auto;
+  padding-left: 0.6rem;
+  color: var(--phib-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .author-badges {
   display: flex;
   flex-shrink: 0;
   align-items: center;
+  align-self: center;
   gap: 0.25rem;
 }
 
@@ -633,17 +507,17 @@ form {
 
 /* x.com's checkmark colors: blue for people, gold for organizations, grey for governments. */
 .verified-badge {
-  width: 1rem;
-  height: 1rem;
+  width: 0.9375rem;
+  height: 0.9375rem;
   max-width: none;
   color: #1d9bf0;
 }
 
-.verified-badge[data-color="gold"] {
+.verified-badge[data-color='gold'] {
   color: #e2b719;
 }
 
-.verified-badge[data-color="grey"] {
+.verified-badge[data-color='grey'] {
   color: #829aab;
 }
 
@@ -659,256 +533,6 @@ form {
   stroke-linejoin: round;
 }
 
-/* The affiliate badge. Keep "affiliate" out of these class names: EasyList and
-   AdGuard hide every .affiliate-link on any site, which hid the badge for
-   anyone with an ad blocker. */
-.org-badge-link {
-  display: flex;
-}
-
-.org-badge {
-  width: 0.9375rem;
-  height: 0.9375rem;
-  max-width: none;
-  border-radius: 3px;
-  object-fit: cover;
-  background: var(--phib-box-line);
-  box-shadow: 0 0 0 1px var(--phib-box-line);
-}
-
-.tweet-text {
-  margin: 0.75rem 0 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-iframe.youtube-player {
-  border: 0;
-}
-
-.youtube-title {
-  margin-top: 0.75rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-}
-
-/* Videos and photos sit in a full-width rounded frame below the text, as on
- * x.com. The frame is as tall as the media at full width (--ratio is width /
- * height, set from the tweet so nothing jumps while it loads), up to
- * --media-height; tall media then sit centred over a blurred copy of their
- * picture. */
-.tweet-media {
-  --media-height: min(70vh, 640px);
-  position: relative;
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  height: min(var(--media-height), calc(100cqw / (var(--ratio, 16 / 9))));
-  margin: 0.75rem 0 0;
-  overflow: hidden;
-  border-radius: 10px;
-  box-shadow: 0 0 0 1px var(--phib-box-line);
-  background: #000;
-}
-
-.tweet-media-backdrop {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(32px) brightness(0.5);
-  transform: scale(1.2);
-  pointer-events: none;
-}
-
-.tweet-video,
-.tweet-photos[data-count='1'] .tweet-photo {
-  position: relative;
-  display: block;
-  height: 100%;
-  width: auto;
-  max-width: 100%;
-  aspect-ratio: var(--ratio, 16 / 9);
-  object-fit: contain;
-}
-
-.tweet-photos[data-count='1'] a {
-  display: contents;
-}
-
-/* Several photos share a 16:9 grid of cropped tiles: two side by side, three
- * with the first one tall, four in two rows. */
-.tweet-photos:not([data-count='1']) {
-  --ratio: 16 / 9;
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr;
-  gap: 2px;
-  background: var(--phib-box-line);
-}
-
-.tweet-photos[data-count='3'],
-.tweet-photos[data-count='4'] {
-  grid-template-rows: 1fr 1fr;
-}
-
-.tweet-photos[data-count='3'] > :first-child {
-  grid-row: span 2;
-}
-
-.tweet-photos a {
-  display: block;
-  min-height: 0;
-}
-
-.tweet-photo {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* The quoted post: a smaller tweet in a box that opens its own phib page. */
-.tweet-quote {
-  display: block;
-  margin: 0.75rem 0 0;
-  padding: 0.75rem;
-  border-radius: 10px;
-  box-shadow: inset 0 0 0 1px var(--phib-box-line);
-  color: var(--phib-ink);
-  text-decoration: none;
-  transition: background 0.16s ease;
-}
-
-.tweet-quote:hover {
-  text-decoration: none;
-  background: #ffffff08;
-}
-
-.tweet-quote .tweet-avatar {
-  width: 20px;
-  height: 20px;
-}
-
-.tweet-quote .tweet-author {
-  gap: 0.375rem;
-}
-
-.tweet-quote .tweet-author-names {
-  display: flex;
-  align-items: baseline;
-  gap: 0.375rem;
-  min-width: 0;
-}
-
-.tweet-quote .tweet-name {
-  font-size: 0.75rem;
-}
-
-.tweet-quote .tweet-handle {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tweet-quote .verified-badge {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-
-.tweet-quote .org-badge {
-  width: 0.8125rem;
-  height: 0.8125rem;
-}
-
-.tweet-quote .tweet-text {
-  display: -webkit-box;
-  margin-top: 0.25rem;
-  font-size: 0.8125rem;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 8;
-  overflow: hidden;
-}
-
-/* Quoted images are a row of small square thumbnails whatever their shape;
- * the quote's own phib page shows them in full. */
-.tweet-quote-images {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0.5rem 0 0;
-}
-
-.tweet-quote-image {
-  width: 3.5rem;
-  height: 3.5rem;
-  object-fit: cover;
-  border-radius: 6px;
-  background: #000;
-}
-
-.tweet-quote-thumb {
-  position: relative;
-  display: block;
-}
-
-.tweet-quote-images[data-sensitive] .tweet-quote-image {
-  filter: blur(10px);
-}
-
-.tweet-quote-unavailable {
-  color: var(--phib-muted);
-  font-size: 0.8125rem;
-}
-
-/* A quote's link preview is always the small kind. */
-.tweet-quote .post-card {
-  display: flex;
-  margin-top: 0.5rem;
-}
-
-.tweet-quote .post-card[data-size] .post-card-image {
-  width: 4rem;
-  height: auto;
-  min-height: 4rem;
-  aspect-ratio: 1;
-  flex-shrink: 0;
-  border-right: 1px solid var(--phib-box-line);
-}
-
-/* Counts under a quote or the post a reply answers. */
-.compact-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.875rem;
-  margin-top: 0.5rem;
-  color: var(--phib-muted);
-  font-size: 0.6875rem;
-}
-
-.compact-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.compact-stat svg {
-  width: 12px;
-  height: 12px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* Post extras ------------------------------------------------------------- */
-
 .protected-badge {
   width: 0.875rem;
   height: 0.875rem;
@@ -920,143 +544,30 @@ iframe.youtube-player {
   stroke-linejoin: round;
 }
 
-.post-repost {
+/* The affiliate badge. Keep "affiliate" out of these class names: EasyList and
+   AdGuard hide every .affiliate-link on any site, which hid the badge for
+   anyone with an ad blocker. */
+.org-badge-link {
   display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  margin: 0 0 0.625rem;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
 }
 
-.post-repost a {
-  color: inherit;
+.org-badge {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  max-width: none;
+  object-fit: cover;
+  background: var(--phib-line);
 }
 
-.post-repost a:hover {
-  color: var(--phib-ink);
+.tweet-text {
+  display: block;
+  margin-top: 0.75rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
-.post-repost svg,
-.profile-facts svg,
-.post-note-title svg {
-  width: 13px;
-  height: 13px;
-  flex-shrink: 0;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* The post a reply answers sits above it, joined to it by a line from its
- * avatar, as in a thread on x.com. */
-.post-parent {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  column-gap: 0.625rem;
-  padding-bottom: 0.5rem;
-  color: var(--phib-ink);
-  text-decoration: none;
-}
-
-.post-parent:hover {
-  text-decoration: none;
-}
-
-.post-parent:hover .tweet-name {
-  text-decoration: underline;
-}
-
-.post-parent-gutter {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-
-.post-parent-gutter::after {
-  content: "";
-  flex: 1;
-  width: 2px;
-  min-height: 0.5rem;
-  margin-top: 4px;
-  border-radius: 1px;
-  background: var(--phib-linen);
-}
-
-.post-parent-main {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.post-parent-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.375rem;
-  min-width: 0;
-}
-
-.post-parent .tweet-handle {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.post-parent .tweet-text {
-  display: -webkit-box;
-  margin-top: 0.125rem;
-  font-size: 0.8125rem;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  overflow: hidden;
-}
-
-.post-parent .tweet-quote-images {
-  margin-top: 0.375rem;
-}
-
-.post-replying,
-.post-stale {
-  margin: 0.5rem 0 0;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-}
-
-.post-replying a {
-  color: var(--phib-ink);
-}
-
-.post-stale {
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  background: #ffffff08;
-  box-shadow: inset 0 0 0 1px var(--phib-box-line);
-}
-
-.post-stale a {
-  color: var(--phib-ink);
-  text-decoration: underline;
-}
-
-/* Links in posts, replies, notes and bios: underlined, in phib's own colors. */
-.tweet .tweet-text a,
-.comment-text a,
-.post-note-text a,
-.profile-bio a {
-  text-decoration: underline;
-  text-decoration-color: var(--phib-linen);
-  text-underline-offset: 2px;
-}
-
-.tweet .tweet-text a:hover,
-.comment-text a:hover,
-.post-note-text a:hover,
-.profile-bio a:hover {
-  text-decoration-color: var(--phib-muted);
+.tweet-text:empty {
+  display: none;
 }
 
 /* Long posts fold after a dozen lines. */
@@ -1069,43 +580,162 @@ iframe.youtube-player {
 
 .text-more,
 .post-translate {
-  display: block;
-  margin: 0.375rem 0 0;
-  padding: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
+  margin: 0.25rem 1rem 0 0;
 }
 
-.text-more:hover,
-.post-translate:hover {
-  background: none;
+.post-repost,
+.post-replying,
+.post-stale {
+  color: var(--phib-muted);
+  font-size: 0.8125rem;
+}
+
+.post-repost {
+  margin-bottom: 0.5rem;
+}
+
+.post-replying,
+.post-stale {
+  margin-top: 0.5rem;
+}
+
+/* None of these are the author's own words, so they're set off as quotes. */
+.tweet-quote,
+.post-note,
+.post-translation {
+  display: block;
+  margin-top: 1rem;
+  padding-left: 1rem;
+  border-left: 1px solid var(--phib-muted);
+}
+
+.tweet-quote,
+.post-note {
+  color: var(--phib-muted);
+}
+
+/* The whole of it is one link, so only the name is underlined. */
+.tweet-quote,
+.post-parent {
+  text-decoration: none;
+}
+
+.tweet-quote .tweet-name,
+.post-parent .tweet-name {
   color: var(--phib-ink);
   text-decoration: underline;
+  text-decoration-color: var(--phib-muted);
 }
 
-.text-more:active,
-.post-translate:active {
-  transform: none;
+a.tweet-quote:hover {
+  border-left-color: var(--phib-ink);
+}
+
+.tweet-quote:hover .tweet-name,
+.post-parent:hover .tweet-name {
+  text-decoration-color: currentColor;
+}
+
+.tweet-quote .tweet-author {
+  gap: 0.4rem;
+}
+
+.tweet-quote .tweet-avatar {
+  width: 20px;
+  height: 20px;
+}
+
+.tweet-quote .tweet-text {
+  display: -webkit-box;
+  margin-top: 0.25rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
+}
+
+/* Quoted images are a row of small square thumbnails whatever their shape;
+ * the quote's own phib page shows them in full. */
+.tweet-quote-images {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 0.5rem;
+}
+
+.tweet-quote-thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
+}
+
+.tweet-quote-image {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  background: var(--phib-line);
+}
+
+.tweet-quote-images[data-sensitive] .tweet-quote-image {
+  filter: blur(10px);
+}
+
+.post-note-title {
+  color: var(--phib-ink);
+}
+
+.post-note-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .post-translation {
   margin-top: 0.5rem;
-  padding-left: 0.75rem;
-  border-left: 2px solid var(--phib-box-line);
 }
 
 .post-translation-label {
-  margin: 0;
   color: var(--phib-muted);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
 }
 
 .post-translation .tweet-text {
-  margin-top: 0.25rem;
+  margin-top: 0;
+}
+
+/* The post a reply answers sits above it, joined to it by a line from its
+ * avatar, as in a thread on x.com. */
+.post-parent {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  column-gap: 0.75rem;
+}
+
+.post-parent-gutter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.post-parent-gutter::after {
+  content: "";
+  flex: 1;
+  width: 1px;
+  min-height: 1rem;
+  margin: 4px 0;
+  background: var(--phib-line);
+}
+
+.post-parent .tweet-text {
+  display: -webkit-box;
+  margin-top: 0;
+  color: var(--phib-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+
+.post-parent-main {
+  padding-bottom: 1rem;
 }
 
 /* The author's profile, like x.com's hover card: it opens after a moment's
@@ -1113,18 +743,11 @@ iframe.youtube-player {
 .author-avatar-btn {
   display: flex;
   flex-shrink: 0;
-  padding: 0;
+}
+
+/* The focus ring follows the avatar. */
+.author-avatar-btn:not(:has([data-shape='square'])) {
   border-radius: 50%;
-  background: none;
-  box-shadow: none;
-}
-
-.author-avatar-btn:hover {
-  background: none;
-}
-
-.author-avatar-btn:active {
-  transform: none;
 }
 
 .profile-card {
@@ -1133,16 +756,9 @@ iframe.youtube-player {
   left: 0;
   z-index: 10;
   width: min(300px, 100cqw);
-  border-radius: 12px;
-  background: var(--phib-box);
-  box-shadow:
-    inset 0 0 0 1px var(--phib-box-line),
-    0 12px 32px #000000a6;
-  /* Hiding is instant, so the card can't flash while the page loads; only
-   * showing it fades in. */
+  border: 1px solid var(--phib-line);
+  background: var(--phib-canvas);
   visibility: hidden;
-  opacity: 0;
-  transform: translateY(-4px);
 }
 
 /* Bridges the gap to the card, so it stays open on the way over. */
@@ -1152,27 +768,17 @@ iframe.youtube-player {
   right: 0;
   bottom: 100%;
   left: 0;
-  height: 0.5rem;
+  height: 0.6rem;
 }
 
 .tweet-author:hover .profile-card {
   visibility: visible;
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.15s ease 0.4s,
-    transform 0.15s var(--phib-ease) 0.4s,
-    visibility 0s linear 0.4s;
+  transition: visibility 0s linear 0.4s;
 }
 
 .tweet-author:focus-within .profile-card {
   visibility: visible;
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.15s ease,
-    transform 0.15s var(--phib-ease),
-    visibility 0s;
+  transition: none;
 }
 
 .profile-banner {
@@ -1180,37 +786,25 @@ iframe.youtube-player {
   width: 100%;
   aspect-ratio: 3 / 1;
   object-fit: cover;
-  border-radius: 12px 12px 0 0;
-  background: var(--phib-box-line);
+  background: var(--phib-line);
 }
 
+/* Positioned, so the ring around the avatar paints over the banner. */
 .profile-body {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 0 0.875rem 0.875rem;
+  position: relative;
+  padding: 0 1rem 1rem;
 }
 
 .profile-avatar {
+  display: block;
   width: 56px;
   height: 56px;
-  margin: -28px 0 0.375rem;
-  border: 3px solid var(--phib-box);
-  border-radius: 50%;
-  background: var(--phib-box-line);
-}
-
-.profile-body .tweet-name-row {
-  max-width: 100%;
-}
-
-.profile-body .tweet-name {
-  font-size: 0.875rem;
+  margin: -28px 0 0.25rem;
+  border: 3px solid var(--phib-canvas);
 }
 
 .profile-bio {
-  margin: 0.5rem 0 0;
-  font-size: 0.8125rem;
+  margin-top: 0.5rem;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -1219,40 +813,110 @@ iframe.youtube-player {
 .profile-counts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.875rem;
-  margin: 0.5rem 0 0;
+  gap: 0 0.6rem;
+  margin-top: 0.5rem;
   color: var(--phib-muted);
-  font-size: 0.75rem;
-}
-
-.profile-facts > * {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-width: 0;
+  font-size: 0.8125rem;
   overflow-wrap: anywhere;
 }
 
-.profile-facts a {
+.tweet-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  margin-top: 0.75rem;
   color: var(--phib-muted);
+  font-size: 0.8125rem;
 }
 
-.profile-facts a:hover {
+.tweet-footer p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+/* Browsers pad their own menus differently, which sets it off the line. The
+ * arrow is a grey that shows on either canvas, since an SVG background can't
+ * take the text's colour. */
+.video-quality {
+  appearance: none;
+  padding: 0 14px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    right center / 12px no-repeat;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.video-quality:hover {
   color: var(--phib-ink);
 }
 
-.profile-counts strong {
+.video-quality option {
+  background: var(--phib-canvas);
   color: var(--phib-ink);
-  font-weight: 600;
 }
 
-/* Media extras ------------------------------------------------------------- */
+/* Media ------------------------------------------------------------------ */
+
+/* Narrower than the text when it would get taller than --media-height at full
+ * width. --ratio is width / height, set from the post so nothing jumps while it
+ * loads. */
+.tweet-media {
+  position: relative;
+  width: min(100cqw, var(--media-height) * (var(--ratio, 16 / 9)));
+  aspect-ratio: var(--ratio, 16 / 9);
+  margin-top: 0.75rem;
+  background: var(--phib-line);
+}
+
+.tweet > .tweet-media:first-child {
+  margin-top: 0;
+}
+
+.tweet-video,
+.tweet-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: contain;
+}
+
+/* In the page's dark scheme the player's frame would be solid white until the
+ * player has loaded. */
+.youtube-player {
+  color-scheme: light;
+}
+
+/* Several photos share a 16:9 grid of cropped tiles: two side by side, three
+ * with the first one tall, four in two rows. */
+.tweet-photos:not([data-count='1']) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr;
+  gap: 4px;
+  background: none;
+}
+
+.tweet-photos[data-count='3'],
+.tweet-photos[data-count='4'] {
+  grid-template-rows: 1fr 1fr;
+}
+
+.tweet-photos[data-count='3'] > :first-child {
+  grid-row: span 2;
+}
 
 .media-tile {
   position: relative;
   min-width: 0;
   min-height: 0;
-  background: #000;
+  background: var(--phib-line);
 }
 
 .media-tile > a {
@@ -1260,44 +924,73 @@ iframe.youtube-player {
   height: 100%;
 }
 
-.tweet-photos[data-count='1'] .media-tile {
-  display: contents;
+.media-tile .tweet-photo {
+  object-fit: cover;
 }
 
-/* Labels over media: GIF or a video's length bottom left, ALT bottom right
- * (top right over a video's controls). */
+.tweet-photos[data-count='1'] .media-tile {
+  height: 100%;
+}
+
+/* The post's other media, in small tiles under the video a link picked. */
+.media-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.media-strip .media-tile {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.media-strip .alt-badge {
+  display: none;
+}
+
 .media-badge,
-.alt-badge {
-  position: absolute;
-  bottom: 8px;
-  z-index: 2;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: #000000b3;
-  box-shadow: none;
+.alt-badge,
+.carousel-counter,
+.carousel-nav,
+.media-download,
+.play-icon {
+  background: var(--phib-overlay);
   color: #fff;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 1.4;
-  letter-spacing: 0.02em;
+}
+
+.media-badge,
+.alt-badge,
+.carousel-counter,
+.media-download {
+  position: absolute;
+  z-index: 2;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+
+.alt-badge:hover,
+.carousel-nav:hover,
+.media-download:hover {
+  background: #000;
+  color: #fff;
 }
 
 .media-badge {
+  bottom: 8px;
   left: 8px;
   pointer-events: none;
 }
 
+.media-strip .media-badge {
+  bottom: 0;
+  left: 0;
+}
+
 .alt-badge {
   right: 8px;
-}
-
-.alt-badge:hover {
-  background: #000000e6;
-  color: #fff;
-}
-
-.alt-badge:active {
-  transform: none;
+  bottom: 8px;
 }
 
 .alt-text {
@@ -1308,15 +1001,15 @@ iframe.youtube-player {
   z-index: 1;
   max-height: 100%;
   overflow-y: auto;
-  padding: 0.75rem 3.5rem 0.75rem 0.75rem;
+  padding: 0.5rem 3.5rem 0.5rem 0.75rem;
   background: #000000d9;
   color: #fff;
-  font-size: 0.75rem;
-  line-height: 1.45;
+  font-size: 0.8125rem;
   white-space: pre-line;
 }
 
-.tweet-media:has(> video[controls]) > .alt-badge {
+/* Out of the way of the video's controls. */
+.tweet-media:has(> video[controls]) > :is(.media-badge, .alt-badge) {
   top: 8px;
   bottom: auto;
 }
@@ -1336,61 +1029,29 @@ iframe.youtube-player {
 }
 
 .play-icon {
-  width: 36px;
-  height: 36px;
-  padding: 9px;
-  border-radius: 50%;
-  background: #000000a6;
-  fill: #fff;
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  fill: currentColor;
 }
 
+.media-strip .play-icon,
 .thumb-play .play-icon {
   width: 22px;
   height: 22px;
   padding: 5px;
 }
 
-/* The post's other media, in small tiles under the video a link picked. */
-.media-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
-}
-
-.media-strip .media-tile {
-  width: 4.5rem;
-  height: 4.5rem;
-  overflow: hidden;
-  border-radius: 8px;
-}
-
-.media-strip .media-badge {
-  bottom: 4px;
-  left: 4px;
-  padding: 0 4px;
-  font-size: 0.625rem;
-}
-
-.media-strip .alt-badge {
-  display: none;
-}
-
-.media-strip .play-icon {
-  width: 26px;
-  height: 26px;
-  padding: 6px;
-}
-
-/* Carousels --------------------------------------------------------------- */
-
 /* Posts with more photos and videos than a grid holds, and Instagram posts
  * with several, show them side by side in a strip that scrolls one at a time.
  * Every slide is as tall as --carousel-ratio (width / height) makes the
  * carousel at full width, up to --media-height, whatever the frame's own
- * --ratio, and its photo or video fits inside over the blurred backdrop. */
+ * --ratio, and its photo or video fits inside. At that height the carousel is
+ * no wider than its widest slide (--carousel-widest) needs. */
 .carousel {
+  --carousel-height: min(var(--media-height), 100cqw / var(--carousel-ratio, 1));
   position: relative;
+  width: min(100cqw, var(--carousel-height) * var(--carousel-widest, var(--carousel-ratio, 1)));
   margin-top: 0.75rem;
 }
 
@@ -1400,9 +1061,6 @@ iframe.youtube-player {
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
-  border-radius: 10px;
-  box-shadow: 0 0 0 1px var(--phib-box-line);
-  background: #000;
 }
 
 .carousel-track::-webkit-scrollbar {
@@ -1417,80 +1075,39 @@ iframe.youtube-player {
 }
 
 .carousel-slide > .tweet-media {
-  height: min(var(--media-height), calc(100cqw / var(--carousel-ratio, 1)));
-  margin: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.carousel-slide > .tweet-media :is(.tweet-video, .tweet-photo) {
-  position: relative;
   width: 100%;
-  height: 100%;
-  max-width: none;
+  height: var(--carousel-height);
+  margin: 0;
   aspect-ratio: auto;
-  object-fit: contain;
 }
 
 /* A tweet's photo opens full size. */
 .carousel-photo {
-  position: relative;
   display: block;
-  width: 100%;
   height: 100%;
 }
 
-/* The arrows either side, hidden at the ends, and the slide counter. */
 .carousel-nav {
   position: absolute;
   top: 50%;
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 50%;
-  background: #ffffffd9;
-  box-shadow: 0 1px 4px #00000066;
-  color: #111;
+  width: 32px;
+  height: 32px;
   transform: translateY(-50%);
 }
 
 .carousel-nav[data-step='-1'] {
-  left: 10px;
+  left: 8px;
 }
 
 .carousel-nav[data-step='1'] {
-  right: 10px;
-}
-
-.carousel-nav:hover {
-  background: #fff;
-  color: #000;
-}
-
-.carousel-nav:active {
-  transform: translateY(-50%) scale(0.92);
+  right: 8px;
 }
 
 .carousel-nav:disabled {
   opacity: 0;
-  pointer-events: none;
-}
-
-.carousel-counter {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 2;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #000000b3;
-  color: #fff;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 1.6;
   pointer-events: none;
 }
 
@@ -1499,80 +1116,46 @@ iframe.youtube-player {
   height: 16px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-width: 2;
 }
 
-/* Instagram --------------------------------------------------------------- */
-
-/* A lone Instagram photo fits its frame the way a video does. */
-.ig-media > .tweet-photo {
-  position: relative;
-  display: block;
-  height: 100%;
-  width: auto;
-  max-width: 100%;
-  aspect-ratio: var(--ratio, 1);
-  object-fit: contain;
+.carousel-counter {
+  top: 8px;
+  left: 8px;
+  pointer-events: none;
 }
 
-/* The download button in each photo's and video's top right corner. While a
- * file downloads, the button fills up with its progress. */
 .media-download {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 2;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #000000b3;
-  color: #fff;
-  transition: background 0.16s ease;
-}
-
-.media-download:hover {
-  background: #000000e6;
-  color: #fff;
+  top: 8px;
+  right: 8px;
   text-decoration: none;
 }
 
 .media-download[aria-busy='true'] {
-  background: conic-gradient(#ffffff66 calc(var(--progress, 0) * 1turn), #000000b3 0);
   cursor: progress;
-}
-
-.media-download[data-failed] {
-  background: #e5484dcc;
-}
-
-.media-download svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* Possibly sensitive media stays blurred until Show is clicked. */
 .sensitive {
   position: relative;
+  width: fit-content;
+  max-width: 100%;
   margin-top: 0.75rem;
   overflow: hidden;
-  border-radius: 10px;
 }
 
 .sensitive > :first-child {
   margin-top: 0;
 }
 
+/* The blur lets the background through at the edges, which would glow on the
+ * light canvas. Dark enough for the white label even over a white photo. */
+.sensitive:not(.revealed) {
+  background: #000;
+}
+
 .sensitive:not(.revealed) > :not(.sensitive-cover) {
-  filter: blur(32px) brightness(0.6);
+  filter: blur(32px) brightness(0.45);
   pointer-events: none;
   user-select: none;
 }
@@ -1589,34 +1172,30 @@ iframe.youtube-player {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.625rem;
+  gap: 0.25rem;
   padding: 1rem;
-  color: var(--phib-ink);
-  font-size: 0.8125rem;
-  font-weight: 500;
+  color: #fff;
   text-align: center;
 }
 
-.sensitive-cover p {
-  margin: 0;
+.sensitive-cover button {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
-/* Link previews: a wide image above the title, or a small square one beside
- * it. */
+/* Link previews and polls ------------------------------------------------ */
+
+/* A wide image above the title, or a small square one beside it. */
 .post-card {
   display: block;
-  margin: 0.75rem 0 0;
-  overflow: hidden;
-  border: 1px solid var(--phib-box-line);
-  border-radius: 10px;
-  color: var(--phib-ink);
+  margin-top: 0.75rem;
+  border: 1px solid var(--phib-line);
   text-decoration: none;
-  transition: background 0.16s ease;
 }
 
 a.post-card:hover {
-  text-decoration: none;
-  background: #ffffff08;
+  border-color: var(--phib-muted);
 }
 
 .post-card-image {
@@ -1624,21 +1203,21 @@ a.post-card:hover {
   width: 100%;
   aspect-ratio: var(--ratio, 1.91);
   object-fit: cover;
-  background: #000;
+  background: var(--phib-line);
 }
 
 .post-card-body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.125rem;
   min-width: 0;
-  padding: 0.625rem 0.75rem;
+  padding: 0.6rem 1rem;
 }
 
-.post-card-domain {
+.post-card-domain,
+.post-card-description {
   color: var(--phib-muted);
-  font-size: 0.6875rem;
+  font-size: 0.8125rem;
 }
 
 .post-card-title,
@@ -1651,40 +1230,41 @@ a.post-card:hover {
 }
 
 .post-card-title {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1.35;
+  color: var(--phib-ink);
 }
 
-.post-card-description {
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-  line-height: 1.4;
+a.post-card .post-card-title {
+  text-decoration: underline;
+  text-decoration-color: var(--phib-muted);
 }
 
-.post-card[data-size='small'] {
+a.post-card:hover .post-card-title {
+  text-decoration-color: currentColor;
+}
+
+/* A quote's link preview is always the small kind. */
+.post-card[data-size='small'],
+.tweet-quote .post-card {
   display: flex;
-  align-items: stretch;
 }
 
-.post-card[data-size='small'] .post-card-image {
+.post-card[data-size='small'] .post-card-image,
+.tweet-quote .post-card-image {
+  flex-shrink: 0;
   width: 5.5rem;
   height: auto;
   min-height: 5.5rem;
   aspect-ratio: 1;
-  flex-shrink: 0;
-  border-right: 1px solid var(--phib-box-line);
 }
 
 /* Polls show their results, the leading choice in bold. */
 .post-poll {
-  margin: 0.75rem 0 0;
+  margin-top: 0.75rem;
 }
 
 .poll-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1693,29 +1273,20 @@ a.post-card:hover {
 .poll-choice {
   position: relative;
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.375rem 0.625rem;
-  overflow: hidden;
-  border-radius: 6px;
-  font-size: 0.8125rem;
+  gap: 1rem;
+  padding: 0.25rem 0.6rem;
 }
 
 .poll-bar {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  border-radius: 6px;
-  background: var(--phib-stone);
+  inset: 0 auto 0 0;
+  background: var(--phib-line);
 }
 
 .poll-leading {
   font-weight: 600;
-}
-
-.poll-leading .poll-bar {
-  background: var(--phib-linen);
 }
 
 .poll-label,
@@ -1730,130 +1301,40 @@ a.post-card:hover {
 
 .poll-percentage {
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .poll-meta {
-  margin: 0.5rem 0 0;
+  margin-top: 0.5rem;
   color: var(--phib-muted);
-  font-size: 0.75rem;
-}
-
-/* Community notes. */
-.post-note {
-  margin: 0.75rem 0 0;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid var(--phib-box-line);
-  border-radius: 10px;
-  background: #ffffff05;
-}
-
-.post-note-title {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  margin: 0 0 0.25rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.post-note-text {
-  margin: 0;
   font-size: 0.8125rem;
-  line-height: 1.45;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-.post-edited {
-  color: var(--phib-muted);
-}
-
-.video-quality {
-  padding: 0 0.125rem;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--phib-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.video-quality:hover {
-  color: var(--phib-ink);
-}
-
-.video-quality option {
-  background: var(--phib-box);
-  color: var(--phib-ink);
-}
-
-.tweet-meta {
-  margin: 0.75rem 0 0;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-}
-
-.tweet-meta a {
-  color: var(--phib-muted);
-}
-
-.tweet-meta a:hover {
-  color: var(--phib-ink);
-}
-
-.tweet-stats {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
-  padding: 0.625rem 0.25rem 0;
-  border-top: 1px solid var(--phib-box-line);
-}
-
-.tweet-stat,
-.comment-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-}
-
-.tweet-stat svg,
-.comment-stat svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 /* Replies ---------------------------------------------------------------- */
 
 .comments {
-  padding: 1rem;
-}
-
-.comments-title {
-  margin: 0 0 0.75rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  margin-top: 3rem;
 }
 
 .comments-status {
-  margin: 0;
   color: var(--phib-muted);
-  font-size: 0.75rem;
 }
 
 .comments-list,
 .comment-children {
-  list-style: none;
+  display: grid;
+  gap: 1.25rem;
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+
+.comments > h2 {
+  margin-bottom: 0.75rem;
+}
+
+.comment-children {
+  margin-top: 1.25rem;
 }
 
 /* Each reply is an avatar column and a content column; its own replies nest
@@ -1861,28 +1342,13 @@ a.post-card:hover {
  * the avatar runs down the side of the thread and folds it when clicked. */
 .comment {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  column-gap: 0.625rem;
-}
-
-.comments-list > .comment {
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--phib-box-line);
-}
-
-.comments-list > .comment:first-child {
-  border-top: none;
-  padding-top: 0;
-}
-
-.comment-children {
-  margin-top: 0.25rem;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 0.75rem;
 }
 
 .comment-children > .comment {
-  grid-template-columns: 20px minmax(0, 1fr);
-  column-gap: 0.5rem;
-  padding-top: 0.625rem;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 0.6rem;
 }
 
 .comment-gutter {
@@ -1893,10 +1359,8 @@ a.post-card:hover {
 
 .comment-avatar {
   width: 100%;
-  aspect-ratio: 1;
   height: auto;
-  border-radius: 50%;
-  background: var(--phib-box-line);
+  aspect-ratio: 1;
 }
 
 .comment-line {
@@ -1904,76 +1368,14 @@ a.post-card:hover {
   width: 16px;
   min-height: 0;
   margin-top: 4px;
-  padding: 0;
-  border-radius: 0;
-  background: linear-gradient(var(--phib-box-line), var(--phib-box-line)) center / 2px 100% no-repeat;
-  box-shadow: none;
+  background: linear-gradient(var(--phib-line), var(--phib-line)) center / 1px 100% no-repeat;
 }
 
 .comment-line:hover {
-  background-color: transparent;
-  background-image: linear-gradient(var(--phib-muted), var(--phib-muted));
-}
-
-.comment-line:active {
-  transform: none;
-}
-
-.comment-head {
-  display: flex;
-  align-items: baseline;
-  gap: 0.25rem;
-  min-width: 0;
-  line-height: 1.3;
-}
-
-.comment-name {
-  flex-shrink: 1;
-  min-width: 0;
-  color: var(--phib-ink);
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 0.75rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.comment-name:hover {
-  text-decoration: underline;
-}
-
-.comment-head .author-badges {
-  align-self: center;
-}
-
-.comment-head .verified-badge {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-
-.comment-head .org-badge {
-  width: 0.8125rem;
-  height: 0.8125rem;
-}
-
-.comment-handle,
-.comment-time {
-  color: var(--phib-muted);
-  font-size: 0.6875rem;
-  white-space: nowrap;
-}
-
-.comment-handle {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  background-image: linear-gradient(var(--phib-ink), var(--phib-ink));
 }
 
 .comment-text {
-  margin: 0.125rem 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.45;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -1985,16 +1387,8 @@ a.post-card:hover {
 /* A reply's photos, videos, link preview or quoted post. It's a size
  * container like the post, so its media frames size to its width. */
 .comment-attachments {
-  container-type: inline-size;
-  margin-top: 0.5rem;
-}
-
-.comment-attachments .tweet-media {
   --media-height: 320px;
-}
-
-.comment-attachments .tweet-quote,
-.comment-attachments .post-card {
+  container-type: inline-size;
   margin-top: 0.5rem;
 }
 
@@ -2002,283 +1396,32 @@ a.post-card:hover {
   margin-top: 0;
 }
 
-.comment-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 1rem;
-  margin-top: 0.375rem;
-}
-
-.comment-stat {
-  font-size: 0.6875rem;
-}
-
-.comment-stat svg {
-  width: 13px;
-  height: 13px;
-}
-
-.comment-toggle,
-.comment-more button {
-  margin-left: auto;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  border-radius: 0;
-  color: var(--phib-muted);
-  font-size: 0.6875rem;
-  font-weight: 500;
-}
-
-.comment-toggle:hover,
-.comment-more button:hover {
-  background: none;
-  color: var(--phib-ink);
-  text-decoration: underline;
-}
-
-.comment-more {
-  margin-top: 0.5rem;
-  font-size: 0.6875rem;
-  font-weight: 500;
-}
-
-.comment-more a {
-  color: var(--phib-muted);
-}
-
-.comments-next {
+.comment-main > .text-btn,
+.comments > .text-btn {
   display: block;
-  margin-top: 0.75rem;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  border-radius: 0;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
+  width: fit-content;
 }
 
-.comments-next:hover {
-  background: none;
-  color: var(--phib-ink);
-  text-decoration: underline;
-}
-
-.comments-more {
-  display: block;
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--phib-box-line);
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-}
-
-.comments-more:hover {
-  color: var(--phib-ink);
-}
-
-.subtitle a {
-  color: var(--phib-muted);
-}
-
-.subtitle a:hover {
-  color: var(--phib-ink);
-}
-
-/* The history sits folded behind a small toggle so it stays out of the way.
- * It keeps the narrow card's width even when a tweet widens the card. */
-.card:has(.tweet-layout:not([hidden])) :is(.history-bar, .history) {
-  max-width: 356px;
-}
-
-.history-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 1.25rem;
-}
-
-.history-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 4px 10px;
-  background: none;
-  box-shadow: none;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.history-toggle:hover {
-  background: var(--phib-sand);
-  color: var(--phib-ink);
-}
-
-.history-toggle .icon-chevron {
-  width: 11px;
-  height: 11px;
-  transition: transform 0.15s var(--phib-ease);
-}
-
-.history-toggle[aria-expanded='true'] .icon-chevron {
-  transform: rotate(180deg);
-}
-
-.history-count {
-  color: var(--phib-muted);
-  font-weight: 400;
-}
-
-/* One compact line per link: thumbnail, short link, what it points to, age. */
-.history {
-  list-style: none;
-  padding: 0;
-  margin: 0.25rem 0 0;
-  display: flex;
-  flex-direction: column;
-  max-height: 300px;
-  overflow-y: auto;
-}
-
-.history li {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.35rem 0.125rem;
-}
-
-.history-thumb {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--phib-box);
-  box-shadow: inset 0 0 0 1px var(--phib-box-line);
-  color: var(--phib-muted);
-}
-
-.history-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.history-thumb svg {
-  width: 14px;
-  height: 14px;
-}
-
-.history a {
-  color: var(--phib-ink);
-  text-decoration: none;
-  font-weight: 500;
-  font-size: 0.75rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.history a:hover {
-  text-decoration: underline;
-}
-
-.history .target {
-  flex: 1;
-  min-width: 0;
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.history-time {
-  color: var(--phib-muted);
-  font-size: 0.6875rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.clear-btn {
-  margin: 0;
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  font-size: 0.75rem;
-  font-weight: 400;
-  opacity: 0.6;
-}
-
-.clear-btn:hover {
-  background: none;
-  opacity: 1;
-}
-
-.support {
-  position: absolute;
-  bottom: 0.75rem;
-  left: 50%;
-  transform: translateX(-50%);
-  color: var(--phib-muted);
-  font-size: 0.6875rem;
-  opacity: 0.5;
-}
-
-.support:hover {
-  opacity: 1;
-}
-
-/* The 404 and error pages. */
-.card.notice {
-  text-align: center;
-}
-
-.notice a {
-  text-decoration: underline;
+.comments > .text-btn {
+  margin-top: 1rem;
 }
 
 /* Admin ------------------------------------------------------------------ */
 
-.card.admin {
+/* On <body>: the table needs more room than a post. */
+.admin {
   max-width: 1000px;
 }
 
 .admin-stats {
   display: flex;
-  gap: 0.5rem;
-  margin: 0 0 1rem;
-}
-
-.admin-stat {
-  flex: 1;
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
-  background: var(--phib-box);
-  box-shadow: inset 0 0 0 1px var(--phib-box-line);
-  color: var(--phib-muted);
-  font-size: 0.8125rem;
-}
-
-.admin-stat span {
-  display: block;
-  color: var(--phib-ink);
-  font-size: 1.125rem;
-  font-weight: 600;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin-top: 2rem;
 }
 
 .admin-tools {
-  margin-bottom: 0.75rem;
-}
-
-.admin-tools input {
-  flex: 1;
-  min-width: 0;
+  margin: 1rem 0;
 }
 
 .admin-table-wrap {
@@ -2288,24 +1431,28 @@ a.post-card:hover {
 .admin-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .admin-table th,
 .admin-table td {
-  padding: 0.5rem 0.625rem;
+  padding: 0.4rem 0.75rem 0.4rem 0;
+  border-bottom: 1px solid var(--phib-line);
   text-align: left;
   white-space: nowrap;
-  border-bottom: 1px solid var(--phib-box-line);
 }
 
 .admin-table th {
-  color: var(--phib-muted);
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .admin-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-table :is(th, td):last-child {
+  padding-right: 0;
   text-align: right;
 }
 
@@ -2315,73 +1462,25 @@ a.post-card:hover {
   text-overflow: ellipsis;
 }
 
-.admin-target a {
-  color: var(--phib-ink);
-}
-
-.admin-muted {
+.admin-muted,
+.admin-empty {
   color: var(--phib-muted);
-}
-
-.sort-btn {
-  padding: 0;
-  background: none;
-  box-shadow: none;
-  font: inherit;
-  color: inherit;
-  border-radius: 0;
-}
-
-.sort-btn:hover {
-  background: none;
-}
-
-.sort-btn[data-active="asc"]::after {
-  content: " ↑";
-}
-
-.sort-btn[data-active="desc"]::after {
-  content: " ↓";
-}
-
-.delete-btn {
-  padding: 4px 10px;
-  font-size: 0.75rem;
-}
-
-.delete-btn:hover {
-  color: var(--phib-error);
 }
 
 .admin-empty {
   margin-top: 1rem;
-  color: var(--phib-muted);
-  font-size: 0.8125rem;
 }
 
-@media (max-width: 520px) {
-  .admin-stats {
-    flex-direction: column;
-  }
+.sort-btn {
+  color: inherit;
 }
 
-/* Touch screens: one page scroll, nothing nested, and a cheaper blur. */
-@media (max-width: 860px), (hover: none) {
-  .tweet-layout .comments {
-    position: static;
-    max-height: none;
-    overflow: visible;
-    overscroll-behavior: auto;
-  }
+.sort-btn[data-active='asc']::after {
+  content: " ↑";
+}
 
-  .history {
-    max-height: none;
-    overflow-y: visible;
-  }
-
-  .tweet-media-backdrop {
-    filter: blur(12px) brightness(0.5);
-  }
+.sort-btn[data-active='desc']::after {
+  content: " ↓";
 }
 
 /* Touch screens swipe through carousels instead of using the arrows. */
