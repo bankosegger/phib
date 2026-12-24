@@ -18,7 +18,7 @@ const {
 } = require('./lib/twitter');
 const { parseVideo, resolveVideo, VIDEO_ID } = require('./lib/youtube');
 const { parseInstagram, resolveInstagram, isInstagramCdn, isStale, BROWSER_UA } = require('./lib/instagram');
-const { NotFoundError } = require('./lib/util');
+const { NotFoundError, freshAssets } = require('./lib/util');
 const { renderWatchPage, renderYouTubePage, renderInstagramPage, renderErrorPage } = require('./lib/watch');
 
 const PORT = process.env.PORT || 3000;
@@ -77,7 +77,7 @@ app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 // pages get the short domain put in front of theirs.
 async function sendPage(res, name, status = 200) {
   const html = await fs.readFile(path.join(__dirname, 'public', name), 'utf8');
-  res.status(status).send(html.replaceAll('content="/', `content="https://${SHORT_DOMAIN}/`));
+  res.status(status).send(freshAssets(html.replaceAll('content="/', `content="https://${SHORT_DOMAIN}/`)));
 }
 
 app.get('/', (req, res, next) => sendPage(res, 'index.html').catch(next));
@@ -601,9 +601,7 @@ async function refreshSaved(code, record, key, lookup) {
   }
 }
 
-app.get('/admin', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
-});
+app.get('/admin', (req, res, next) => sendPage(res, 'admin.html').catch(next));
 
 app.get('/:code', async (req, res, next) => {
   const { code } = req.params;

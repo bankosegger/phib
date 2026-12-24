@@ -200,6 +200,18 @@ async function fetchLinkCount() {
   return (await res.json()).links;
 }
 
+test('pages ask for their styles and scripts by an address that is new after a deploy', async () => {
+  for (const page of ['/', '/admin', '/nope12']) {
+    const html = await (await fetch(base + page)).text();
+    const files = [...html.matchAll(/(?:href|src)="([^":]+\.(?:css|js)[^"]*)"/g)].map((match) => match[1]);
+    assert.ok(files.length > 0);
+    for (const file of files) {
+      assert.match(file, /^\/[\w-]+\.(?:css|js)\?v=\w+$/);
+      assert.equal((await fetch(base + file)).status, 200);
+    }
+  }
+});
+
 test('counts the links made, starting from the ones already saved', async () => {
   await shorten({ url: 'https://example.com/before-counting' });
   store.delete('stats:links');
@@ -455,7 +467,7 @@ test('opens Instagram posts in phib, and looks them up again before their media 
   assert.match(html, /A &lt;reel&gt;/);
   assert.match(html, /<meta property="og:video" content="https:\/\/scontent-vie1-1\.cdninstagram\.com\//);
   assert.match(html, /download="instagram_C9reelCODE1\.mp4"/);
-  assert.match(html, /<script src="\/instagram\.js"><\/script>/);
+  assert.match(html, /<script src="\/instagram\.js\?v=\w+"><\/script>/);
 
   // Once they're about to expire, the post is looked up again and saved back.
   const record = savedRecord(code);
